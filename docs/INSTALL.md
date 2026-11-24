@@ -109,11 +109,12 @@ Copy the contents of `frontend/dist` to the directory nginx serves, e.g. `/var/w
 
 ## 4. Run the panel
 
-Create the unprivileged user and give it the code:
+Create the unprivileged user and give it the code. Do not use the user
+`epicwing`: that is the agent's user on a node and is in the docker group.
 
 ```bash
-useradd --system --home-dir /opt/epicwing --shell /usr/sbin/nologin epicwing
-chown -R epicwing:epicwing /opt/epicwing/backend
+useradd --system --user-group --home-dir /opt/epicwing/backend --no-create-home --shell /usr/sbin/nologin epicwing-panel
+chown -R epicwing-panel:epicwing-panel /opt/epicwing/backend
 ```
 
 Run the backend as a systemd service under that user. Use a single process, do not add
@@ -128,7 +129,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=epicwing
+User=epicwing-panel
 WorkingDirectory=/opt/epicwing/backend
 ExecStart=/opt/epicwing/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8010
 Restart=always
@@ -248,11 +249,12 @@ Back up the database first.
 sudo -u postgres pg_dump -Fc YOUR_DB > /var/backups/epicwing-$(date +%F).dump
 ```
 
-Then update the code and run this in `backend`:
+Then update the code and run this in `backend`, as the panel's user, not as root:
 
 ```bash
-.venv/bin/pip install .
-.venv/bin/alembic upgrade head
+chown -R epicwing-panel:epicwing-panel /opt/epicwing/backend
+runuser -u epicwing-panel -- env HOME=/opt/epicwing/backend .venv/bin/pip install --no-cache-dir .
+runuser -u epicwing-panel -- .venv/bin/alembic upgrade head
 systemctl restart epicwing-panel
 ```
 

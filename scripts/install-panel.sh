@@ -9,7 +9,10 @@
 # Fedora (dnf), Arch (pacman) and openSUSE (zypper).
 set -euo pipefail
 
-APP_USER="epicwing"
+# The panel gets its own user. "epicwing" is the agent's user (install-node.sh),
+# which is in the docker group; sharing it would give the panel root rights on
+# a machine that is panel and node at once.
+APP_USER="epicwing-panel"
 APP_DIR="/opt/epicwing"
 WEB_DIR="/var/www/epicwing-panel"
 DB_NAME="epicwing"
@@ -352,14 +355,26 @@ warn_firewall
 pg_ensure_running
 
 info "Creating the service user and copying the code"
-id "$APP_USER" >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin "$APP_USER"
-install -d -m 0755 "$APP_DIR"
+id "$APP_USER" >/dev/null 2>&1 \
+  || useradd --system --user-group --home-dir "$APP_DIR/backend" --no-create-home \
+       --shell /usr/sbin/nologin "$APP_USER"
+# $APP_DIR stays root's: on a node it also holds the agent binary.
+install -d -m 0755 -o root -g root "$APP_DIR"
+install -d -m 0755 -o "$APP_USER" -g "$APP_USER" "$APP_DIR/backend"
 rsync -a --exclude '.venv' --exclude '.env' --exclude '__pycache__' --exclude '.pytest_cache' "$SRC/backend/" "$APP_DIR/backend/"
+chown -R "$APP_USER:$APP_USER" "$APP_DIR/backend"
+chmod -R go-w "$APP_DIR/backend"
+
+# Runs a command in the backend directory as the panel user. Code the panel
+# user can change (the venv) is never run as root.
+as_app() {
+  (cd "$APP_DIR/backend" && runuser -u "$APP_USER" -- env HOME="$APP_DIR/backend" PIP_NO_CACHE_DIR=1 "$@")
+}
 
 info "Installing the backend"
-"$PYTHON" -m venv "$VENV"
-"$VENV/bin/pip" install -q --upgrade pip
-(cd "$APP_DIR/backend" && "$VENV/bin/pip" install -q .)
+as_app "$PYTHON" -m venv "$VENV"
+as_app "$VENV/bin/pip" install -q --upgrade pip
+as_app "$VENV/bin/pip" install -q .
 
 info "Creating the database"
 DB_PASS="$(openssl rand -hex 24)"
@@ -371,8 +386,8 @@ CREATE DATABASE $DB_NAME OWNER $DB_USER;
 SQL
 
 info "Writing the configuration"
-SECRET="$("$VENV/bin/python" -c 'import secrets; print(secrets.token_urlsafe(48))')"
-ENC="$("$VENV/bin/python" -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+SECRET="$(as_app "$VENV/bin/python" -c 'import secrets; print(secrets.token_urlsafe(48))')"
+ENC="$(as_app "$VENV/bin/python" -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
 umask 077
 cat > "$APP_DIR/backend/.env" <<ENVFILE
 DATABASE_URL=postgresql+psycopg://$DB_USER:$DB_PASS@localhost:5432/$DB_NAME
@@ -382,7 +397,7 @@ EPICWING_ENCRYPTION_KEY=$ENC
 EPICWING_PUBLIC_URL=https://$DOMAIN
 ENVFILE
 umask 022
-chown -R "$APP_USER:$APP_USER" "$APP_DIR"
+chown -R "$APP_USER:$APP_USER" "$APP_DIR/backend"
 
 info "Creating the tables"
 cd "$APP_DIR/backend"

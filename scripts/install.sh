@@ -22,7 +22,6 @@ AGENT_SHA256_AMD64="9db440eb59c2ad404b975a84696ec38b6747f26c5fec71aa4048dc143477
 AGENT_SHA256_ARM64="61e3e908305e846164efad58edc628eee545eead6536147f92ce83deeae7d706"
 
 # Paths used by install-panel.sh
-APP_USER="epicwing"
 APP_DIR="/opt/epicwing"
 WEB_DIR="/var/www/epicwing-panel"
 DB_NAME="epicwing"
@@ -185,10 +184,22 @@ clear_backend() {
     ! -name '.venv' ! -name '.env' ! -name '.env.*' -exec rm -rf {} +
 }
 
+# Runs a command in the backend directory as the panel user. The venv belongs
+# to that user, so its pip and python never run as root.
+as_app() {
+  (cd "$APP_DIR/backend" && runuser -u "$APP_USER" -- env HOME="$APP_DIR/backend" PIP_NO_CACHE_DIR=1 "$@")
+}
+
 update_panel() {
   local venv="$APP_DIR/backend/.venv" old stamp dump codebak ok
   cd /tmp
   [ -f "$APP_DIR/backend/.env" ] || die "No panel found in $APP_DIR. Install it first: install.sh panel"
+  # The panel runs as the user that owns the backend: epicwing-panel on new
+  # installations, epicwing on older ones.
+  APP_USER="$(stat -c %U "$APP_DIR/backend")"
+  case "$APP_USER" in
+    root|UNKNOWN) die "$APP_DIR/backend belongs to $APP_USER. It must belong to the panel's service user." ;;
+  esac
   [ -x "$venv/bin/alembic" ] || die "The Python environment in $venv is missing or broken."
   command -v npm >/dev/null 2>&1 || die "npm is missing, the frontend cannot be built."
   if ! command -v rsync >/dev/null 2>&1; then
@@ -229,7 +240,7 @@ update_panel() {
     clear_backend
     tar xzf "$codebak" -C "$APP_DIR"
     chown -R "$APP_USER:$APP_USER" "$APP_DIR/backend"
-    (cd "$APP_DIR/backend" && "$venv/bin/pip" install -q .) || true
+    as_app "$venv/bin/pip" install -q . || true
     systemctl start epicwing-panel || true
   }
 
@@ -243,13 +254,14 @@ update_panel() {
     --exclude '__pycache__' --exclude '.pytest_cache' \
     "$TMP/src/backend/" "$APP_DIR/backend/"
   chown -R "$APP_USER:$APP_USER" "$APP_DIR/backend"
+  chmod -R go-w "$APP_DIR/backend"
 
   info "Installing dependencies"
-  (cd "$APP_DIR/backend" && "$venv/bin/pip" install -q .) \
+  as_app "$venv/bin/pip" install -q . \
     || { rollback; die "Installing dependencies failed. The old code was restored."; }
 
   info "Running database migrations"
-  (cd "$APP_DIR/backend" && runuser -u "$APP_USER" -- "$venv/bin/alembic" upgrade head) \
+  as_app "$venv/bin/alembic" upgrade head \
     || { rollback; die "Migration failed. The old code was restored. Database backup: $dump"; }
 
   info "Starting the panel"
