@@ -24,7 +24,7 @@ from app.schemas.egg import (
 )
 from app.security.permissions import AdminAuth, Permission, require
 from app.security.sessions import AuthContext
-from app.services import audit, eggio
+from app.services import audit, card_backgrounds, eggio
 from app.services import startup as startup_service
 
 nests_router = APIRouter(prefix="/nests", tags=["nests"])
@@ -222,6 +222,12 @@ def _check_startup(startup: str, env_names: list[str]) -> None:
         )
 
 
+def _check_card_background(value: str | None) -> None:
+    # "" means no motif, None means not chosen. Anything else must be in the registry.
+    if value and not card_backgrounds.is_known(value):
+        raise HTTPException(422, f"Unknown card background: {value}.")
+
+
 def _insert_egg(
     body: EggCreate,
     config: str,
@@ -232,7 +238,12 @@ def _insert_egg(
 ) -> Egg:
     nest = _get_nest(db, body.nest_id)
     _check_free_name(db, nest.id, body.name, None)
+    _check_card_background(body.card_background)
+    background = body.card_background
+    if background is None:
+        background = card_backgrounds.default_for_egg(body.name)
     egg = Egg(
+        card_background=background,
         config=config,
         nest_id=nest.id,
         name=body.name,
@@ -310,6 +321,8 @@ def update_egg(
     data = body.model_dump(exclude_unset=True, exclude={"variables"})
     if "nest_id" in data:
         _get_nest(db, data["nest_id"])
+    if "card_background" in data:
+        _check_card_background(data["card_background"])
     _check_free_name(db, data.get("nest_id", egg.nest_id), data.get("name", egg.name), egg.id)
     if "startup" in data or body.variables is not None:
         if body.variables is not None:

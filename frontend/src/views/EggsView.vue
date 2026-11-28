@@ -33,6 +33,7 @@ interface EggItem {
   startup: string;
   stop_command: string;
   install_script: string;
+  card_background: string | null;
   variables: VariableRow[];
 }
 
@@ -44,8 +45,17 @@ interface EggForm {
   startup: string;
   stopCommand: string;
   installScript: string;
+  // null: not chosen yet (a bundled default may fill it in), "": no motif.
+  cardBackground: string | null;
   variables: VariableRow[];
 }
+
+interface CardPreset {
+  key: string;
+  label: string;
+}
+
+const cardPresets = ref<CardPreset[]>([]);
 
 const { t } = useI18n();
 
@@ -59,6 +69,7 @@ function emptyEggForm(nestId: string): EggForm {
     name: "",
     description: "",
     dockerImage: "",
+    cardBackground: null,
     startup: "",
     stopCommand: "",
     installScript: "",
@@ -164,6 +175,7 @@ function openEggForm(source?: EggItem, copy = false) {
       startup: source.startup,
       stopCommand: source.stop_command,
       installScript: source.install_script,
+      cardBackground: source.card_background,
       variables: source.variables.map((v) => ({
         name: v.name,
         env_variable: v.env_variable,
@@ -218,6 +230,7 @@ async function saveEgg() {
     startup: f.startup,
     stop_command: f.stopCommand,
     install_script: f.installScript,
+    ...(f.cardBackground === null ? {} : { card_background: f.cardBackground }),
     variables: f.variables.map((v) => ({
       name: v.name,
       env_variable: v.env_variable,
@@ -314,7 +327,13 @@ async function exportEgg(egg: EggItem) {
   }
 }
 
-onMounted(() => void load());
+onMounted(() => {
+  void load();
+  // Only for the card background choice; the page works without it.
+  api<CardPreset[]>("/card-backgrounds")
+    .then((list) => (cardPresets.value = list))
+    .catch(() => undefined);
+});
 </script>
 
 <template>
@@ -458,6 +477,17 @@ onMounted(() => void load());
           :class="inputClass"
         />
         <p class="mt-1.5 text-xs text-ink-400">{{ t("eggs.imageHint") }}</p>
+      </div>
+      <div class="sm:col-span-2">
+        <label for="egg-card-bg" class="mb-1.5 block text-sm text-ink-300">Card background</label>
+        <select id="egg-card-bg" v-model="eggForm.cardBackground" :class="inputClass">
+          <option v-if="eggForm.cardBackground === null" :value="null">Not chosen</option>
+          <option value="">None (standard background)</option>
+          <option v-for="preset in cardPresets" :key="preset.key" :value="preset.key">{{ preset.label }}</option>
+        </select>
+        <p class="mt-1.5 text-xs text-ink-400">
+          Servers on this egg show this picture on their card, unless they pick their own.
+        </p>
       </div>
       <div class="sm:col-span-2">
         <label for="egg-startup" class="mb-1.5 block text-sm text-ink-300">

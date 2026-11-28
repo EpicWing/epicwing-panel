@@ -143,6 +143,26 @@ body:has(.server-detail-shell) {
   background-color: #f0f0f5;
 }
 
+/* Shade over server card pictures. It uses the card surface colour, so text keeps its
+   contrast in both themes (at least about 4.5:1 for the name, even on bright motifs):
+   lighter at the top so the motif shows, nearly solid behind the numbers. */
+.card-bg-shade {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-ink-800) 55%, transparent) 0%,
+    color-mix(in srgb, var(--color-ink-800) 76%, transparent) 50%,
+    color-mix(in srgb, var(--color-ink-800) 93%, transparent) 100%
+  );
+}
+.card-bg-shade-list {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-ink-800) 62%, transparent) 0%,
+    color-mix(in srgb, var(--color-ink-800) 82%, transparent) 45%,
+    color-mix(in srgb, var(--color-ink-800) 95%, transparent) 100%
+  );
+}
+
 /* Server cards fade in and rise when they are created. The delay grows with the position in the
    list, capped so long lists do not wait. A keyframe animation runs only when the element is
    inserted, so the 5-second refresh (which patches cards in place) does not replay it. */

@@ -29,6 +29,7 @@ interface ApiServer {
   live_cpu_percent?: number | null;
   live_memory_used_bytes?: number | null;
   live_disk_used_bytes?: number | null;
+  card_background_url?: string;
   allocations: { ip: string; port: number; is_primary: boolean }[];
 }
 
@@ -73,6 +74,7 @@ function toCard(s: ApiServer): ServerItem {
     cpuPct: s.cpus > 0 && s.live_cpu_percent != null ? s.live_cpu_percent / s.cpus : undefined,
     ramPct: ratio(s.live_memory_used_bytes, s.memory_mb),
     diskPct: ratio(s.live_disk_used_bytes, s.disk_mb),
+    background: s.card_background_url || undefined,
   };
 }
 

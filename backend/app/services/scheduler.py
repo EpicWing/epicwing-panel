@@ -72,7 +72,11 @@ async def scheduler_loop() -> None:
 
 
 def _seed_eggs_if_empty() -> None:
-    """Fresh installation: create the bundled eggs as long as the table is empty."""
+    """Fresh installation: create the bundled eggs as long as the table is empty.
+
+    Also fills in the bundled card background for eggs that have none decided yet,
+    so eggs from before the update get their motif without manual work.
+    """
     from sqlalchemy import func, select
     from sqlalchemy.orm import Session
 
@@ -86,6 +90,13 @@ def _seed_eggs_if_empty() -> None:
                 seed_eggs.seed(db)
     except Exception:  # noqa: BLE001 - a seed error must not stop the start
         logging.getLogger(__name__).exception("egg seed failed")
+    try:
+        from app.services import card_backgrounds
+
+        with Session(get_engine()) as db:
+            card_backgrounds.apply_egg_defaults(db)
+    except Exception:  # noqa: BLE001 - a missing motif must not stop the start
+        logging.getLogger(__name__).exception("card background defaults failed")
 
 
 @asynccontextmanager

@@ -1,0 +1,69 @@
+{
+  "default": "epicwing",
+  "presets": [
+    {
+      "key": "epicwing",
+      "label": "EpicWing",
+      "file": "epicwing.webp"
+    },
+    {
+      "key": "blocks",
+      "label": "Block landscape",
+      "file": "blocks.webp",
+      "eggs": [
+        "Paper",
+        "Purpur",
+        "Fabric",
+        "Vanilla Minecraft",
+        "Forge Minecraft",
+        "NeoForge",
+        "Quilt",
+        "Spigot",
+        "Sponge (SpongeVanilla)",
+        "Bungeecord",
+        "Velocity",
+        "Waterfall",
+        "Folia",
+        "Bedrock",
+        "PocketmineMP",
+        "Nukkit"
+      ]
+    },
+    {
+      "key": "city-night",
+      "label": "City at night",
+      "file": "city-night.webp",
+      "eggs": ["FiveM", "RedM", "alt:V", "RageMP"]
+    },
+    {
+      "key": "wasteland",
+      "label": "Wasteland",
+      "file": "wasteland.webp",
+      "eggs": ["Rust", "Rust Staging", "Unturned", "7 Days To Die", "DayZ"]
+    },
+    {
+      "key": "jungle",
+      "label": "Jungle",
+      "file": "jungle.webp",
+      "eggs": ["Ark: Survival Evolved", "Ark: Survival Ascended"]
+    },
+    {
+      "key": "pixel-world",
+      "label": "Pixel world",
+      "file": "pixel-world.webp",
+      "eggs": ["Terraria Vanilla", "Terraria", "tModloader", "TShock"]
+    },
+    {
+      "key": "meadow",
+      "label": "Meadow",
+      "file": "meadow.webp",
+      "eggs": ["Palworld"]
+    },
+    {
+      "key": "circuit",
+      "label": "Circuit board",
+      "file": "circuit.webp",
+      "eggs": ["Discord Bot Python", "Discord Bot Node.js", "Static Website"]
+    }
+  ]
+}

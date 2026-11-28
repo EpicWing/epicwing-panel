@@ -9,7 +9,7 @@ from app.models.panel import PanelSetting
 from app.models.passwordreset import PasswordResetToken
 from app.models.rbac import Role, RolePermission, UserRole
 from app.models.schedule import Schedule, ScheduleTask
-from app.models.server import Allocation, Server, ServerVariable
+from app.models.server import Allocation, Server, ServerCardImage, ServerVariable
 from app.models.sshkey import SshKey
 from app.models.user import RecoveryCode, User, UserAvatar, UserSession
 
@@ -36,6 +36,7 @@ __all__ = [
     "Schedule",
     "ScheduleTask",
     "Server",
+    "ServerCardImage",
     "ServerDatabase",
     "ServerVariable",
     "User",

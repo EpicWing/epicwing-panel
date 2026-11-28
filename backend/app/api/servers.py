@@ -34,7 +34,15 @@ from app.security.server_access import (
     visible_servers,
 )
 from app.security.sessions import AuthContext
-from app.services import audit, lifecycle, node_limits, secretvars, server_databases, transfer
+from app.services import (
+    audit,
+    card_backgrounds,
+    lifecycle,
+    node_limits,
+    secretvars,
+    server_databases,
+    transfer,
+)
 from app.services import rules as rule_engine
 from app.services import startup as startup_service
 from app.services.agent_errors import AgentFailure
@@ -114,7 +122,9 @@ def _outs(
         return []
     ids = [s.id for s in servers]
     node_names = dict(db.execute(select(Node.id, Node.name)).all())
-    egg_names = dict(db.execute(select(Egg.id, Egg.name)).all())
+    egg_rows = db.execute(select(Egg.id, Egg.name, Egg.card_background)).all()
+    egg_names = {row.id: row.name for row in egg_rows}
+    egg_backgrounds = {row.id: row.card_background for row in egg_rows}
     allocations: dict[uuid.UUID, list[AllocationRef]] = defaultdict(list)
     for a in db.scalars(select(Allocation).where(Allocation.server_id.in_(ids))):
         allocations[a.server_id].append(AllocationRef.model_validate(a))
@@ -153,6 +163,16 @@ def _outs(
         out = ServerOut.model_validate(server)
         out.node_name = node_names.get(server.node_id, "")
         out.egg_name = egg_names.get(server.egg_id, "")
+        background = card_backgrounds.resolve(
+            server.id,
+            server.card_background_mode,
+            server.card_background_key,
+            server.card_background_image,
+            egg_backgrounds.get(server.egg_id),
+        )
+        out.card_background_url = background.url
+        out.card_background_source = background.source
+        out.card_background_has_image = bool(server.card_background_image)
         out.allocations = sorted(
             allocations.get(server.id, []), key=lambda a: (not a.is_primary, a.port)
         )
@@ -317,7 +337,20 @@ UPDATE_RIGHTS = {
     "name": ServerPermission.SETTINGS_UPDATE,
     "description": ServerPermission.SETTINGS_UPDATE,
     "variables": ServerPermission.STARTUP_UPDATE,
+    "card_background_mode": ServerPermission.SETTINGS_UPDATE,
+    "card_background_key": ServerPermission.SETTINGS_UPDATE,
 }
+
+
+def _check_card_background(server: Server, data: dict[str, Any]) -> None:
+    mode = data.get("card_background_mode", server.card_background_mode)
+    key = data.get("card_background_key", server.card_background_key)
+    if "card_background_key" in data and not card_backgrounds.is_known(key):
+        raise HTTPException(422, f"Unknown card background: {key}.")
+    if mode == "preset" and not (key and card_backgrounds.is_known(key)):
+        raise HTTPException(422, "Choose a background for the preset option.")
+    if mode == "upload" and not server.card_background_image:
+        raise HTTPException(422, "Upload an image first.")
 
 
 def _check_update_rights(auth: ServerAccess, fields: set[str]) -> None:
@@ -342,6 +375,8 @@ def update_server(
     server = _get(db, server_id)
     data = body.model_dump(exclude_unset=True)
     _check_update_rights(auth, set(data))
+    if {"card_background_mode", "card_background_key"} & set(data):
+        _check_card_background(server, data)
     if {"memory_mb", "disk_mb"} & set(data):
         node = db.get(Node, server.node_id)
         if node is not None:

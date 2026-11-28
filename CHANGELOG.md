@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### What's new
+
+- Server cards: each card can now show a background picture behind the name and the usage bars. A dark shade keeps the text readable, offline servers show the picture greyed out
+- Card background per server (Settings tab, for admins and members who may change settings): Automatic, EpicWing preset, own image or the standard background
+- Automatic uses the picture set on the egg. Eggs have a new "Card background" field. Common eggs (Minecraft, FiveM, Rust, ARK, Terraria, Palworld, the bundled bots and website) get a matching picture by default; an egg that already has a choice is never changed
+- Own images: PNG, JPEG or WebP up to 8 MB. The panel resizes them to card size and stores a small WebP copy, metadata is removed
+- New pictures can be added without code: one image in `backend/card_backgrounds` plus one entry in its `manifest.json`
+- Pictures are loaded lazily and cached by the browser, also with many servers
+
+### Update
+
+- Database migration `0031`: new columns on `eggs` and `servers` and a table `server_card_images`. Existing servers start on Automatic and need no changes
+- New Python dependency: Pillow (installed by `pip install .`). Without it the panel still runs, only uploading an own image is refused
+
 ## 0.3.5-beta (2026-11-24)
 
 ### What's new

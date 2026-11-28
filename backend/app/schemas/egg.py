@@ -183,6 +183,8 @@ class EggCreate(CleanedFields):
     startup: str = ""
     stop_command: str = ""
     install_script: str = ""
+    # Key from the card background registry, "" for none. None lets bundled defaults apply.
+    card_background: str | None = Field(default=None, max_length=64)
     variables: list[EggVariableIn] = Field(default_factory=list, max_length=64)
 
     @model_validator(mode="after")
@@ -203,6 +205,7 @@ class EggUpdate(CleanedFields):
     startup: str | None = None
     stop_command: str | None = None
     install_script: str | None = None
+    card_background: str | None = Field(default=None, max_length=64)
     variables: list[EggVariableIn] | None = Field(default=None, max_length=64)
 
     @model_validator(mode="after")
@@ -224,6 +227,7 @@ class EggOut(BaseModel):
     startup: str
     stop_command: str
     install_script: str
+    card_background: str | None = None
     variables: list[EggVariableOut] = []
     created_at: datetime
 

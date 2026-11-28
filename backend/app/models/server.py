@@ -8,6 +8,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -74,9 +75,33 @@ class Server(Base):
     last_auto_start_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # 'new' means: only created in the panel, nothing on the node yet. The other values
     # (installing, offline, starting, running, stopping, error) are set by the agent link.
+    # Background of the server card: auto (from the egg), preset (card_background_key),
+    # upload (own image in server_card_images) or default (neutral EpicWing background).
+    card_background_mode: Mapped[str] = mapped_column(
+        String(8), default="auto", server_default="auto"
+    )
+    card_background_key: Mapped[str | None] = mapped_column(String(64))
+    # SHA-256 of the uploaded image, also used as the cache version in its URL.
+    card_background_image: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(16), default="new")
     last_error: Mapped[str | None] = mapped_column(String(1024))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ServerCardImage(Base):
+    """The uploaded card background of a server, already scaled and re-encoded."""
+
+    __tablename__ = "server_card_images"
+
+    server_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    content_type: Mapped[str] = mapped_column(String(32))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    sha256: Mapped[str] = mapped_column(String(64))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
