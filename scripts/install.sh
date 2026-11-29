@@ -18,8 +18,8 @@ REPO="EpicWing/epicwing-panel"
 ARCHIVE_URL="https://github.com/$REPO/archive/refs/tags/$VERSION.tar.gz"
 AGENT_BASE_URL="https://github.com/$REPO/releases/download/$VERSION/epicwing-agent-linux-"
 # One checksum per CPU type: sha256sum epicwing-agent-linux-<arch>
-AGENT_SHA256_AMD64="2c6dd610d307613acc84e6d94f37cdbef0cba8b2ef28219490bbd4cceb5fddf3"
-AGENT_SHA256_ARM64="8c70dbe1a58bb637f4e808b134f730b269fa7826ea409a0e6e84dda6fa9af874"
+AGENT_SHA256_AMD64="d776b1232ab96835b9937e5b07d482ac66d66712b6cc902df17d8b98ceb13783"
+AGENT_SHA256_ARM64="57b5a5f6f7decb893a868b9e5ccbde256c833e323102d6b7261ac9a430cafee7"
 
 # Paths used by install-panel.sh
 APP_USER="epicwing"
