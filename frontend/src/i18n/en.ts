@@ -63,6 +63,7 @@ export default {
     allServers: "All Servers",
     eggs: "Nests & Eggs",
     marketplace: "Marketplace",
+    submissions: "Templates",
     storage: "Backup storage",
     users: "Users",
     databaseHosts: "Database Hosts",

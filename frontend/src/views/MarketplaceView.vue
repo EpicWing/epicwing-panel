@@ -3,6 +3,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import { ApiError, api } from "../api/client";
 import AppLayout from "../components/AppLayout.vue";
+import DeployTemplateModal from "../components/DeployTemplateModal.vue";
+import MarketplaceReview from "../components/MarketplaceReview.vue";
+import { type DeployTarget, ICONS, day, iconOf, kind } from "../lib/marketplace";
 
 interface PackageItem {
   id: string;
@@ -24,6 +27,12 @@ interface PackageItem {
   installable: boolean;
   installed: boolean;
   update_available: boolean;
+  source: string;
+  trust: string;
+  icon: string | null;
+  entry_id: string | null;
+  egg_id: string | null;
+  servers: number | null;
 }
 
 interface InstalledItem {
@@ -37,6 +46,11 @@ interface InstalledItem {
   egg_id: string | null;
   installed_at: string;
   latest_version: string | null;
+  source: string | null;
+  trust: string | null;
+  icon: string | null;
+  description: string | null;
+  servers: number;
 }
 
 interface Facet {
@@ -75,83 +89,6 @@ interface Preview {
   warnings: string[];
 }
 
-interface Kind {
-  label: string;
-  icon: string;
-  tone: string;
-}
-
-const ICONS: Record<string, string[]> = {
-  game: [
-    "M6 12h4m-2-2v4",
-    "M15 11h.01",
-    "M18 13h.01",
-    "M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.42.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.54-.6-6.58-.68-7.26A4 4 0 0 0 17.32 5z",
-  ],
-  bot: [
-    "M12 8V4H8",
-    "M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z",
-    "M2 14h2",
-    "M20 14h2",
-    "M15 13v2",
-    "M9 13v2",
-  ],
-  plugin: [
-    "M16.5 9.4 7.5 4.21",
-    "M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z",
-    "M3.27 6.96 12 12.01l8.73-5.05",
-    "M12 22.08V12",
-  ],
-  app: ["M3 3h7v7H3z", "M14 3h7v7h-7z", "M14 14h7v7h-7z", "M3 14h7v7H3z"],
-  box: ["M21 8 12 3 3 8v8l9 5 9-5z", "m3 8 9 5 9-5", "M12 13v8"],
-  search: ["m21 21-4.3-4.3", "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z"],
-  check: ["M20 6 9 17l-5-5"],
-  shield: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"],
-  refresh: ["M3 12a9 9 0 0 1 15-6.7L21 8", "M21 3v5h-5", "M21 12a9 9 0 0 1-15 6.7L3 16", "M3 21v-5h5"],
-  download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5", "M12 15V3"],
-  clock: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 6v6l4 2"],
-  down: ["M12 5v14", "m19 12-7 7-7-7"],
-  up: ["M12 19V5", "m5 12 7-7 7 7"],
-  x: ["M18 6 6 18", "m6 6 12 12"],
-  grid: ["M3 3h7v7H3z", "M14 3h7v7h-7z", "M14 14h7v7h-7z", "M3 14h7v7H3z"],
-  list: ["M8 6h13", "M8 12h13", "M8 18h13", "M3 6h.01", "M3 12h.01", "M3 18h.01"],
-  lock: ["M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z", "M7 11V7a5 5 0 0 1 10 0v4"],
-  mod: [
-    "M19.44 7.85c-.05.32.06.65.29.88l1.57 1.57a2.4 2.4 0 0 1 0 3.4l-1.61 1.62a.98.98 0 0 1-.84.27c-.47-.07-.8-.48-.97-.92a2.5 2.5 0 1 0-3.21 3.21c.44.17.85.5.92.97a.98.98 0 0 1-.27.84l-1.61 1.61a2.4 2.4 0 0 1-3.41 0l-1.57-1.57a1.03 1.03 0 0 0-.88-.29c-.49.07-.84.5-1.02.97a2.5 2.5 0 1 1-3.24-3.24c.47-.18.9-.53.97-1.02a1.03 1.03 0 0 0-.29-.88l-1.57-1.57a2.4 2.4 0 0 1 0-3.4l1.53-1.53c.24-.24.58-.35.92-.3.51.08.88.53 1.07 1.01a2.5 2.5 0 1 0 3.26-3.26c-.48-.19-.93-.56-1.01-1.07-.05-.34.06-.68.3-.92l1.53-1.53a2.4 2.4 0 0 1 3.4 0l1.57 1.57c.23.23.56.34.88.29.49-.07.84-.5 1.02-.97a2.5 2.5 0 1 1 3.24 3.24c-.47.18-.9.53-.97 1.02z",
-  ],
-  modpack: [
-    "M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z",
-    "m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65",
-    "m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65",
-  ],
-  web: [
-    "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z",
-    "M2 12h20",
-    "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z",
-  ],
-  database: [
-    "M12 8c4.97 0 9-1.34 9-3s-4.03-3-9-3-9 1.34-9 3 4.03 3 9 3z",
-    "M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5",
-    "M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3",
-  ],
-  voice: ["M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3"],
-};
-
-const KINDS: Record<string, Kind> = {
-  game: { label: "Game", icon: "game", tone: "kind-game" },
-  plugin: { label: "Plugin", icon: "plugin", tone: "kind-plugin" },
-  mod: { label: "Mod", icon: "mod", tone: "kind-mod" },
-  modpack: { label: "Modpack", icon: "modpack", tone: "kind-modpack" },
-  bot: { label: "Bot", icon: "bot", tone: "kind-bot" },
-  app: { label: "App", icon: "web", tone: "kind-app" },
-  database: { label: "Database", icon: "database", tone: "kind-database" },
-  voice: { label: "Voice", icon: "voice", tone: "kind-voice" },
-  // Older names, still stored for packages installed before the split.
-  egg: { label: "Game", icon: "game", tone: "kind-game" },
-  "bot-template": { label: "Bot", icon: "bot", tone: "kind-bot" },
-  "docker-template": { label: "App", icon: "web", tone: "kind-app" },
-};
-
 const TYPES = [
   { value: "", label: "All", icon: "box", tone: "kind-box" },
   { value: "game", label: "Games", icon: "game", tone: "kind-game" },
@@ -159,14 +96,31 @@ const TYPES = [
   { value: "mod", label: "Mods", icon: "mod", tone: "kind-mod" },
   { value: "modpack", label: "Modpacks", icon: "modpack", tone: "kind-modpack" },
   { value: "bot", label: "Bots", icon: "bot", tone: "kind-bot" },
-  { value: "app", label: "Apps & Web", icon: "web", tone: "kind-app" },
+  { value: "app", label: "Web", icon: "web", tone: "kind-app" },
   { value: "database", label: "Databases", icon: "database", tone: "kind-database" },
+  { value: "tool", label: "Tools", icon: "tool", tone: "kind-tool" },
   { value: "voice", label: "Voice", icon: "voice", tone: "kind-voice" },
 ];
 
-const TYPE_GROUPS = [
-  { label: "", values: ["", "game", "bot", "app", "database", "voice"] },
-].map((group) => ({ label: group.label, items: TYPES.filter((t) => group.values.includes(t.value)) }));
+// Voice is only listed when a catalog still has such templates.
+const OPTIONAL_TYPES = new Set(["voice"]);
+
+const TYPE_GROUPS = computed(() => [
+  {
+    label: "",
+    items: TYPES.filter(
+      (t) =>
+        ["", "game", "bot", "app", "database", "tool", "voice"].includes(t.value) &&
+        (!OPTIONAL_TYPES.has(t.value) || typeCount(t.value) > 0 || category.value === t.value),
+    ),
+  },
+]);
+
+const TRUSTS = [
+  { value: "", label: "All" },
+  { value: "verified", label: "Verified" },
+  { value: "community", label: "Community" },
+];
 
 const GAMES: Record<string, string> = {
   "7dtd": "7 Days to Die",
@@ -221,38 +175,11 @@ function pretty(map: Record<string, string>, value: string): string {
 
 const SORTS = [
   { value: "newest", label: "Newest" },
-  { value: "popular", label: "Most downloaded" },
+  { value: "popular", label: "Popular" },
   { value: "name", label: "Name" },
 ];
 
 const VIEW_KEY = "epicwing.marketplace.view";
-
-const SUBMIT_MAIL = "support@epicwing.de";
-const SUBMIT_BODY = [
-  "Template name:",
-  "Type (Game / Bot / Plugin / App):",
-  "Short description (1-2 sentences):",
-  "Version:",
-  "License:",
-  "Source repository (link, if any):",
-  "Docker image:",
-  "Your name and GitHub or Discord (optional):",
-  "",
-  "Please attach:",
-  "- the egg export (.json)",
-  "- an icon, PNG 256x256 (optional)",
-  "",
-  "[ ] I made this template or have the right to publish it.",
-  "[ ] The install script only does what is needed to set up the server.",
-].join("\n");
-const SUBMIT_URL =
-  "mailto:" + SUBMIT_MAIL +
-  "?subject=" + encodeURIComponent("Marketplace submission: ") +
-  "&body=" + encodeURIComponent(SUBMIT_BODY);
-
-function kind(value: string): Kind {
-  return KINDS[value] ?? { label: value, icon: "box", tone: "kind-box" };
-}
 
 function count(value: number): string {
   if (value >= 1000000) return (value / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
@@ -274,10 +201,6 @@ function ago(value: string | null): string {
   return years === 1 ? "1 year ago" : years + " years ago";
 }
 
-function day(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString();
-}
 
 function letter(name: string): string {
   return name.trim().charAt(0).toUpperCase() || "?";
@@ -291,7 +214,10 @@ function readView(): "grid" | "list" {
   }
 }
 
-const tab = ref<"discover" | "installed">("discover");
+const tab = ref<"discover" | "installed" | "review">("discover");
+const reviewCount = ref(0);
+const trust = ref("");
+const deployTarget = ref<DeployTarget | null>(null);
 const view = ref<"grid" | "list">(readView());
 const items = ref<PackageItem[]>([]);
 const installed = ref<InstalledItem[]>([]);
@@ -357,6 +283,10 @@ const activeFilters = computed(() => {
     const label = TYPES.find((t) => t.value === category.value)?.label ?? category.value;
     list.push({ key: "type", label, clear: () => (category.value = "") });
   }
+  if (trust.value) {
+    const label = TRUSTS.find((t) => t.value === trust.value)?.label ?? trust.value;
+    list.push({ key: "trust", label, clear: () => (trust.value = "") });
+  }
   if (author.value) list.push({ key: "author", label: "by " + author.value, clear: () => (author.value = "") });
   if (game.value) list.push({ key: "game", label: pretty(GAMES, game.value), clear: () => (game.value = "") });
   if (loader.value) list.push({ key: "loader", label: pretty(LOADERS, loader.value), clear: () => (loader.value = "") });
@@ -384,6 +314,7 @@ async function load(reset = true, refresh = false): Promise<void> {
   if (order.value) params.set("order", order.value);
   if (search.value.trim()) params.set("q", search.value.trim());
   if (category.value) params.set("category", category.value);
+  if (trust.value) params.set("trust", trust.value);
   if (author.value) params.set("author", author.value);
   if (game.value) params.set("game", game.value);
   if (loader.value) params.set("loader", loader.value);
@@ -429,6 +360,7 @@ function flip(): void {
 function clearAll(): void {
   search.value = "";
   category.value = "";
+  trust.value = "";
   author.value = "";
   game.value = "";
   loader.value = "";
@@ -548,9 +480,67 @@ watch(search, () => {
 watch(sort, () => {
   order.value = "";
 });
-watch([sort, order, category, author, game, loader, gameVersion, perPage, selectedTags], () => void load(true));
+watch([sort, order, category, trust, author, game, loader, gameVersion, perPage, selectedTags], () => void load(true));
+async function loadReviewCount(): Promise<void> {
+  try {
+    reviewCount.value = (await api<unknown[]>("/marketplace/reviews")).length;
+  } catch {
+    // The count is a hint only. The review tab shows the real error.
+  }
+}
+
+function deployFrom(item: { id: string; egg_id: string | null; name: string; category: string; icon: string | null }): void {
+  if (!item.egg_id) return;
+  error.value = "";
+  notice.value = "";
+  deployTarget.value = { entryId: item.id, eggId: item.egg_id, name: item.name, category: item.category, icon: item.icon };
+}
+
+function deployInstalled(item: InstalledItem): void {
+  deployFrom(item);
+}
+
+function deployPackage(pkg: PackageItem): void {
+  if (pkg.entry_id) deployFrom({ ...pkg, id: pkg.entry_id });
+}
+
+// Installs a catalog package first when needed, then opens the deploy dialog.
+async function installAndDeploy(): Promise<void> {
+  const pkg = target.value;
+  if (!pkg || busy.value) return;
+  if (pkg.installed && pkg.entry_id) {
+    busy.value = false;
+    close();
+    deployPackage(pkg);
+    return;
+  }
+  busy.value = true;
+  detailsError.value = "";
+  try {
+    const record = await api<InstalledItem>("/marketplace/install", {
+      method: "POST",
+      body: { registry: pkg.registry, package_id: pkg.id },
+    });
+    busy.value = false;
+    close();
+    deployFrom(record);
+    void load(true);
+  } catch (cause) {
+    detailsError.value = message(cause);
+  } finally {
+    busy.value = false;
+  }
+}
+
+function onDeployed(name: string): void {
+  deployTarget.value = null;
+  notice.value = name + " was created and is being installed.";
+  void load(true);
+}
+
 onMounted(() => {
   void load(true);
+  void loadReviewCount();
   document.addEventListener("keydown", onKey);
 });
 onBeforeUnmount(() => {
@@ -560,7 +550,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <AppLayout title="Marketplace" subtitle="Templates for your servers." area="admin">
+  <AppLayout title="Marketplace" subtitle="Templates for your servers. Pick one and create a server from it." area="admin">
     <div class="space-y-6">
       <p v-if="error" class="rounded-lg border border-bad/30 bg-bad/10 px-4 py-2.5 text-sm text-bad">{{ error }}</p>
       <p v-if="notice" class="rounded-lg border border-ok/30 bg-ok/10 px-4 py-2.5 text-sm text-ok">{{ notice }}</p>
@@ -573,20 +563,6 @@ onBeforeUnmount(() => {
         <div class="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
           <div v-for="n in 6" :key="n" class="skeleton h-56 !rounded-xl" />
         </div>
-      </div>
-
-      <div v-else-if="registries.length === 0" class="rounded-xl border border-ink-700 bg-ink-900 p-10 text-center">
-        <div class="kind-tile kind-box mx-auto flex h-14 w-14 items-center justify-center rounded-xl">
-          <svg viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path v-for="d in ICONS.box" :key="d" :d="d" />
-          </svg>
-        </div>
-        <p class="mt-4 text-base font-semibold text-ink-100">No catalog yet</p>
-        <p class="mx-auto mt-2 max-w-md text-sm text-ink-400">
-          Allow a catalog in the panel settings with
-          <span class="font-mono text-accent-300">EPICWING_MARKETPLACE_REGISTRIES=owner/repository</span>
-          and restart the panel.
-        </p>
       </div>
 
       <template v-else>
@@ -605,6 +581,17 @@ onBeforeUnmount(() => {
           >
             Installed
             <span class="rounded-full bg-ink-800 px-2 py-0.5 text-xs text-ink-300">{{ installed.length }}</span>
+          </button>
+          <button
+            class="-mb-px flex items-center gap-2 border-b-2 pb-3 text-sm font-medium transition"
+            :class="tab === 'review' ? 'border-accent-500 text-ink-100' : 'border-transparent text-ink-400 hover:text-ink-200'"
+            @click="tab = 'review'"
+          >
+            Review
+            <span
+              v-if="reviewCount"
+              class="rounded-full bg-accent-500/15 px-2 py-0.5 text-xs text-accent-300"
+            >{{ reviewCount }}</span>
           </button>
         </nav>
 
@@ -644,6 +631,24 @@ onBeforeUnmount(() => {
               </div>
             </section>
 
+            <section>
+              <h3 class="mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wider text-ink-500">Source</h3>
+              <div class="flex gap-1 lg:flex-col">
+                <button
+                  v-for="item in TRUSTS"
+                  :key="item.value"
+                  class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition"
+                  :class="trust === item.value ? 'bg-ink-800 text-ink-100' : 'text-ink-400 hover:bg-ink-900 hover:text-ink-100'"
+                  @click="trust = item.value"
+                >
+                  <svg v-if="item.value === 'verified'" viewBox="0 0 24 24" class="h-3.5 w-3.5 text-ink-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path v-for="d in ICONS.verified" :key="d" :d="d" />
+                  </svg>
+                  {{ item.label }}
+                </button>
+              </div>
+            </section>
+
             <section v-if="tagChoices.length">
               <div class="mb-2 flex items-center justify-between px-1">
                 <h3 class="text-[11px] font-medium uppercase tracking-wider text-ink-500">Tags</h3>
@@ -677,14 +682,14 @@ onBeforeUnmount(() => {
             <section class="rounded-xl border border-ink-700 bg-ink-900 p-4">
               <p class="text-sm font-semibold text-ink-100">Submit a template</p>
               <p class="mt-1 text-xs leading-5 text-ink-400">
-                Made a server template? Send it to us. We review every submission before it appears here.
+                Made a server template? Hand it in here. The team checks every template before it shows up in this list.
               </p>
-              <a
-                :href="SUBMIT_URL"
+              <RouterLink
+                to="/submissions"
                 class="mt-3 flex items-center justify-center rounded-lg border border-ink-700 px-3 py-2 text-sm text-ink-100 transition hover:border-accent-500 hover:text-accent-400"
               >
-                Email {{ SUBMIT_MAIL }}
-              </a>
+                Submit a template
+              </RouterLink>
             </section>
           </aside>
 
@@ -762,6 +767,11 @@ onBeforeUnmount(() => {
               </button>
             </div>
 
+            <p v-if="registries.length === 0" class="text-xs text-ink-500">
+              No catalog is allowed yet, so only templates from this panel are listed. Catalogs are set with
+              <span class="font-mono text-ink-400">EPICWING_MARKETPLACE_REGISTRIES=owner/repository</span>.
+            </p>
+
             <div class="flex min-h-7 flex-wrap items-center gap-2 text-sm">
               <span class="mr-1 text-ink-400">
                 <span class="font-semibold text-ink-100">{{ total }}</span> {{ total === 1 ? "template" : "templates" }}
@@ -802,14 +812,27 @@ onBeforeUnmount(() => {
                 <div class="flex items-start gap-4">
                   <div class="kind-tile flex h-14 w-14 shrink-0 items-center justify-center rounded-xl" :class="kind(pkg.category).tone">
                     <svg viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path v-for="d in ICONS[kind(pkg.category).icon]" :key="d" :d="d" />
+                      <path v-for="d in ICONS[iconOf(pkg)]" :key="d" :d="d" />
                     </svg>
                   </div>
                   <div class="min-w-0 flex-1">
                     <div class="flex items-start justify-between gap-2">
                       <h3 class="truncate text-base font-semibold text-ink-100">{{ pkg.name }}</h3>
                     </div>
-                    <p class="truncate text-sm text-ink-400">{{ kind(pkg.category).label }}</p>
+                    <p class="flex items-center gap-1.5 truncate text-sm text-ink-400">
+                      {{ kind(pkg.category).label }}
+                      <span class="text-ink-600">·</span>
+                      <span
+                        class="flex items-center gap-1 text-xs"
+                        :class="pkg.trust === 'verified' ? 'text-ink-300' : 'text-ink-500'"
+                        :title="pkg.trust === 'verified' ? 'Checked by the team' : 'Made by the community, checked before it was listed'"
+                      >
+                        <svg v-if="pkg.trust === 'verified'" viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path v-for="d in ICONS.verified" :key="d" :d="d" />
+                        </svg>
+                        {{ pkg.trust === "verified" ? "Verified" : "Community" }}
+                      </span>
+                    </p>
                   </div>
                 </div>
 
@@ -841,15 +864,18 @@ onBeforeUnmount(() => {
                       </svg>
                       {{ ago(pkg.updated_at) }}
                     </span>
+                    <span v-if="pkg.servers" class="text-ink-400" :title="pkg.servers + ' servers use this template'">{{ pkg.servers }} {{ pkg.servers === 1 ? "server" : "servers" }}</span>
                     <span v-if="pkg.game" class="text-ink-300">{{ pretty(GAMES, pkg.game) }}<template v-if="pkg.loaders.length"> · {{ pkg.loaders.slice(0, 2).map((l) => pretty(LOADERS, l)).join(", ") }}</template></span>
                     <span class="font-mono text-ink-500">v{{ pkg.version }}</span>
                   </div>
-                  <span v-if="pkg.installed" class="flex shrink-0 items-center gap-1.5 rounded-lg bg-ok/10 px-3 py-1.5 text-xs font-medium text-ok">
-                    <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path v-for="d in ICONS.check" :key="d" :d="d" />
-                    </svg>
-                    Installed
-                  </span>
+                  <button
+                    v-if="pkg.installed && pkg.entry_id"
+                    class="shrink-0 rounded-lg border border-ink-700 px-3 py-1.5 text-sm text-ink-100 transition hover:border-accent-500 hover:text-accent-400 disabled:opacity-40"
+                    :disabled="busy"
+                    @click.stop="deployPackage(pkg)"
+                  >
+                    Create server
+                  </button>
                   <span v-else-if="!pkg.installable" class="shrink-0 rounded-lg bg-ink-800 px-3 py-1.5 text-xs text-ink-400">Coming soon</span>
                   <button
                     v-else
@@ -879,19 +905,28 @@ onBeforeUnmount(() => {
               >
                 <div class="kind-tile flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" :class="kind(pkg.category).tone">
                   <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path v-for="d in ICONS[kind(pkg.category).icon]" :key="d" :d="d" />
+                    <path v-for="d in ICONS[iconOf(pkg)]" :key="d" :d="d" />
                   </svg>
                 </div>
                 <div class="min-w-0 flex-1">
                   <div class="flex items-baseline gap-2">
                     <h3 class="truncate font-semibold text-ink-100">{{ pkg.name }}</h3>
-                    
+                    <span
+                      class="flex shrink-0 items-center gap-1 text-xs"
+                      :class="pkg.trust === 'verified' ? 'text-ink-300' : 'text-ink-500'"
+                    >
+                      <svg v-if="pkg.trust === 'verified'" viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path v-for="d in ICONS.verified" :key="d" :d="d" />
+                      </svg>
+                      {{ pkg.trust === "verified" ? "Verified" : "Community" }}
+                    </span>
                   </div>
                   <p class="truncate text-sm text-ink-400">{{ pkg.description || "No description." }}</p>
                 </div>
                 <div class="hidden shrink-0 items-center gap-5 text-xs text-ink-400 md:flex">
                   <span class="rounded-md bg-ink-800 px-2 py-0.5 text-[11px] font-medium text-ink-300">{{ kind(pkg.category).label }}</span>
-                  <span v-if="pkg.downloads" class="flex w-16 items-center gap-1.5">
+                    <span v-if="pkg.servers" class="w-16">{{ pkg.servers }} {{ pkg.servers === 1 ? "server" : "servers" }}</span>
+                  <span v-else-if="pkg.downloads" class="flex w-16 items-center gap-1.5">
                     <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path v-for="d in ICONS.download" :key="d" :d="d" />
                     </svg>
@@ -899,7 +934,16 @@ onBeforeUnmount(() => {
                   </span>
                   <span class="w-24 truncate">{{ ago(pkg.updated_at) }}</span>
                 </div>
-                <span v-if="pkg.installed" class="w-24 shrink-0 text-right text-xs font-medium text-ok">Installed</span>
+                <div v-if="pkg.installed && pkg.entry_id" class="flex w-28 shrink-0 justify-end">
+                  <button
+                    class="rounded-lg border border-ink-700 px-3 py-1.5 text-sm text-ink-100 transition hover:border-accent-500 hover:text-accent-400 disabled:opacity-40"
+                    :disabled="busy"
+                    @click.stop="deployPackage(pkg)"
+                  >
+                    Create server
+                  </button>
+                </div>
+                <span v-else-if="pkg.installed" class="w-24 shrink-0 text-right text-xs font-medium text-ok">Installed</span>
                 <span v-else-if="!pkg.installable" class="w-24 shrink-0 text-right text-xs text-ink-500">Coming soon</span>
                 <div v-else class="flex w-24 shrink-0 justify-end">
                   <button
@@ -935,6 +979,12 @@ onBeforeUnmount(() => {
           </section>
         </div>
 
+        <MarketplaceReview
+          v-else-if="tab === 'review'"
+          class="tab-in"
+          @changed="(open: number) => { reviewCount = open; void load(true); }"
+        />
+
         <section v-else class="tab-in">
           <div v-if="installed.length === 0" class="rounded-xl border border-dashed border-ink-700 px-6 py-14 text-center">
             <p class="text-ink-100">Nothing installed yet</p>
@@ -945,15 +995,26 @@ onBeforeUnmount(() => {
             <article v-for="item in installed" :key="item.id" class="flex items-center gap-4 px-5 py-4">
               <div class="kind-tile flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" :class="kind(item.category).tone">
                 <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path v-for="d in ICONS[kind(item.category).icon]" :key="d" :d="d" />
+                  <path v-for="d in ICONS[iconOf(item)]" :key="d" :d="d" />
                 </svg>
               </div>
               <div class="min-w-0 flex-1">
                 <h3 class="truncate font-semibold text-ink-100">{{ item.name }}</h3>
                 <p class="mt-0.5 text-xs text-ink-400">
-                  {{ kind(item.category).label }} · <span class="font-mono">v{{ item.version }}</span><template v-if="day(item.installed_at)"> · installed {{ day(item.installed_at) }}</template>
+                  {{ kind(item.category).label }} · <span class="font-mono">v{{ item.version }}</span>
+                  · {{ item.trust === "community" ? "Community" : "Verified" }}
+                  <template v-if="item.servers"> · {{ item.servers }} {{ item.servers === 1 ? "server" : "servers" }}</template>
+                  <template v-if="day(item.installed_at)"> · added {{ day(item.installed_at) }}</template>
                 </p>
               </div>
+              <button
+                v-if="item.egg_id"
+                class="shrink-0 rounded-lg border border-ink-700 px-4 py-1.5 text-sm text-ink-100 transition hover:border-accent-500 hover:text-accent-400 disabled:opacity-40"
+                :disabled="busy"
+                @click="deployInstalled(item)"
+              >
+                Create server
+              </button>
               <button
                 v-if="item.latest_version && item.latest_version !== item.version"
                 class="shrink-0 rounded-lg bg-accent-500 px-4 py-1.5 text-sm font-semibold text-ink-950 transition hover:bg-accent-400 disabled:opacity-40"
@@ -987,7 +1048,7 @@ onBeforeUnmount(() => {
             <div class="flex items-start gap-4">
               <div class="kind-tile flex h-16 w-16 shrink-0 items-center justify-center rounded-xl" :class="kind(target.category).tone">
                 <svg viewBox="0 0 24 24" class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path v-for="d in ICONS[kind(target.category).icon]" :key="d" :d="d" />
+                  <path v-for="d in ICONS[iconOf(target)]" :key="d" :d="d" />
                 </svg>
               </div>
               <div class="min-w-0 flex-1">
@@ -1129,7 +1190,8 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="flex items-center justify-between gap-3 border-t border-ink-700 px-6 py-4">
-            <p class="truncate font-mono text-xs text-ink-500">pinned @ {{ target.commit.slice(0, 7) }}</p>
+            <p v-if="target.commit" class="truncate font-mono text-xs text-ink-500">pinned @ {{ target.commit.slice(0, 7) }}</p>
+            <p v-else class="truncate text-xs text-ink-500">From this panel, checked by the team</p>
             <div class="flex shrink-0 gap-2">
               <button
                 class="rounded-lg border border-ink-700 px-5 py-2 text-sm text-ink-300 transition hover:bg-ink-800 disabled:opacity-40"
@@ -1138,25 +1200,38 @@ onBeforeUnmount(() => {
               >
                 Cancel
               </button>
-              <button
-                v-if="target.installed"
-                class="flex items-center gap-1.5 rounded-lg bg-ok/10 px-5 py-2 text-sm font-medium text-ok"
-                disabled
-              >
-                Installed
-              </button>
-              <button
-                v-else
-                class="rounded-lg bg-accent-500 px-6 py-2 text-sm font-semibold text-ink-950 transition hover:bg-accent-400 disabled:opacity-40"
-                :disabled="busy || !target.installable"
-                @click="install"
-              >
-                <span v-if="busy" class="spinner mr-1.5" />{{ busy ? "Installing…" : target.installable ? "Install" : "Coming soon" }}
-              </button>
+              <template v-if="target.installed">
+                <button
+                  class="rounded-lg bg-accent-500 px-6 py-2 text-sm font-semibold text-ink-950 transition hover:bg-accent-400 disabled:opacity-40"
+                  :disabled="busy || !target.entry_id"
+                  @click="installAndDeploy"
+                >
+                  Create server
+                </button>
+              </template>
+              <template v-else>
+                <button
+                  class="rounded-lg border border-ink-700 px-5 py-2 text-sm text-ink-100 transition hover:bg-ink-800 disabled:opacity-40"
+                  :disabled="busy || !target.installable"
+                  @click="install"
+                >
+                  <span v-if="busy" class="spinner mr-1.5" />{{ busy ? "Installing…" : target.installable ? "Install only" : "Coming soon" }}
+                </button>
+                <button
+                  v-if="target.installable"
+                  class="rounded-lg bg-accent-500 px-6 py-2 text-sm font-semibold text-ink-950 transition hover:bg-accent-400 disabled:opacity-40"
+                  :disabled="busy"
+                  @click="installAndDeploy"
+                >
+                  Install and create server
+                </button>
+              </template>
             </div>
           </div>
         </div>
       </div>
     </Teleport>
+
+    <DeployTemplateModal v-if="deployTarget" :target="deployTarget" @close="deployTarget = null" @deployed="onDeployed" />
   </AppLayout>
 </template>

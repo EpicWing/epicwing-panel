@@ -1,11 +1,12 @@
 """Package format of the marketplace (manifest.json) and the catalog (index.json)."""
 
 import re
+import uuid
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.schemas.egg import clean_text
+from app.schemas.egg import clean_name, clean_text
 
 SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]{1,62}")
 REPO_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}/[A-Za-z0-9._-]{1,100}")
@@ -14,11 +15,11 @@ SHA256_RE = re.compile(r"[0-9a-f]{64}")
 VERSION_RE = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[0-9A-Za-z.-]{1,32})?")
 PATH_RE = re.compile(r"[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*")
 
-Category = Literal["game", "plugin", "mod", "modpack", "bot", "app", "database", "voice"]
+Category = Literal["game", "plugin", "mod", "modpack", "bot", "app", "database", "voice", "tool"]
 # Older names, still accepted so existing packages keep working.
 LEGACY_CATEGORIES = {"egg": "game", "bot-template": "bot", "docker-template": "app"}
 # These categories deliver an egg. The others add files to a server and cannot be installed yet.
-INSTALLABLE: frozenset[str] = frozenset({"game", "bot", "app", "database", "voice"})
+INSTALLABLE: frozenset[str] = frozenset({"game", "bot", "app", "database", "voice", "tool"})
 # Content for an existing server. It must name the game it is for.
 CONTENT: frozenset[str] = frozenset({"plugin", "mod", "modpack"})
 # Content the panel can put into a server today: one file into one folder.
@@ -27,6 +28,23 @@ FILE_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,127}")
 GAME_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 LOADER_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,23}")
 GAME_VERSION_RE = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,23}")
+
+
+def version_tuple(value: str) -> tuple[int, int, int, int, str]:
+    """Sort key for 1.2.3 versions. A pre-release (1.2.3-beta) comes before 1.2.3."""
+    core, _, pre = value.partition("-")
+    parts = core.split(".")
+    try:
+        major, minor, patch = (int(p) for p in (parts + ["0", "0", "0"])[:3])
+    except ValueError:
+        return (0, 0, 0, 0, value)
+    return (major, minor, patch, 0 if pre else 1, pre)
+
+
+def is_newer(candidate: str | None, current: str | None) -> bool:
+    if not candidate or not current:
+        return False
+    return version_tuple(candidate) > version_tuple(current)
 
 
 def legacy_category(value: object) -> object:
@@ -311,3 +329,102 @@ class Index(BaseModel):
     schema_version: Literal[2]
     # Entries are validated one by one by the service, so one bad entry does not hide the rest.
     packages: list[dict] = Field(max_length=MAX_INDEX_PACKAGES)
+
+
+# --- Submissions in the panel ---
+
+# What can be submitted: server templates only, no plugins or mods.
+SubmitCategory = Literal["game", "bot", "app", "database", "tool"]
+# Icons the panel draws itself. No uploaded images, so nothing foreign is rendered.
+Icon = Literal["game", "bot", "web", "database", "tool", "voice", "terminal", "chart", "box"]
+Trust = Literal["verified", "community"]
+REVIEW_OPEN: frozenset[str] = frozenset({"submitted", "in_review"})
+MAX_EGG_BYTES = 512 * 1024
+
+
+class VersionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: str
+    changelog: str = ""
+    # The egg in Pterodactyl format (the file the egg export creates).
+    egg: dict
+
+    @field_validator("version")
+    @classmethod
+    def _version(cls, value: str) -> str:
+        value = value.strip().removeprefix("v")
+        if not VERSION_RE.fullmatch(value):
+            raise ValueError("The version must look like 1.2.3.")
+        return value
+
+    @field_validator("changelog")
+    @classmethod
+    def _changelog(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) > 1000 or "\x00" in value:
+            raise ValueError("At most 1000 characters.")
+        return value
+
+
+class SubmissionIn(VersionIn):
+    name: str
+    category: SubmitCategory
+    description: str = ""
+    icon: Icon | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        # The egg gets this name on approval, so the same rules apply.
+        value = clean_name(value)
+        if len(value) < 2:
+            raise ValueError("The name needs at least 2 characters.")
+        return value
+
+    @field_validator("description")
+    @classmethod
+    def _description(cls, value: str) -> str:
+        return clean_text(value, 255)
+
+
+class ReviewDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    note: str = ""
+
+    @field_validator("note")
+    @classmethod
+    def _note(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) > 500 or "\x00" in value:
+            raise ValueError("At most 500 characters.")
+        return value
+
+
+class ApproveIn(ReviewDecision):
+    trust: Trust | None = None
+    nest_id: uuid.UUID | None = None
+
+
+class RejectIn(ReviewDecision):
+    @field_validator("note")
+    @classmethod
+    def _reason(cls, value: str) -> str:
+        if len(value.strip()) < 3:
+            raise ValueError("Please give a short reason.")
+        return value
+
+
+class EntryUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    trust: Trust | None = None
+    category: SubmitCategory | None = None
+    icon: Icon | None = None
+    description: str | None = None
+
+    @field_validator("description")
+    @classmethod
+    def _description(cls, value: str | None) -> str | None:
+        return None if value is None else clean_text(value, 255)

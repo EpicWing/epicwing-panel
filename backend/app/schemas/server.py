@@ -190,4 +190,10 @@ class ServerOut(BaseModel):
     live_disk_used_bytes: int | None = None
     live_network_rx_bytes: int | None = None
     live_network_tx_bytes: int | None = None
+    # The marketplace template the server came from, if any.
+    template_id: uuid.UUID | None = None
+    template_name: str = ""
+    template_version: str | None = None
+    template_latest_version: str | None = None
+    template_update_available: bool = False
     created_at: datetime

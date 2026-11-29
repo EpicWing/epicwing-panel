@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### What's new
+
+- Marketplace: templates can now be submitted in the panel under Templates, instead of by e-mail. Every template and every new version waits in a review queue (submitted, in review, approved, rejected). Only approved templates are listed, and a rejection comes with a reason the person can read
+- Marketplace: a Review tab for administrators to check egg, install script and variables, and to approve or reject with a note
+- Marketplace: templates have versions. Servers made from a template remember it and show "Update available" once a newer version is approved. An administrator applies it on the server page, it takes effect at the next start
+- Marketplace: trust levels. Catalog packages are verified, templates from the panel are community templates unless the team marks them verified
+- Marketplace: filter by type (Games, Bots, Web, Databases, Tools) and by source, sort by newest or popular. Panel templates count the servers made from them
+- Marketplace: create a server straight from a template, with node, port and resources in the same dialog and the settings filled with the defaults of the template
+
+### Update
+
+This release has a database migration (0032). Installed catalog packages stay approved and verified, and servers that already use the egg of an installed package are linked to it.
+
 ## 0.3.5-beta (2026-11-24)
 
 ### What's new
