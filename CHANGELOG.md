@@ -10,19 +10,13 @@
 - Own images: PNG, JPEG or WebP up to 8 MB. The panel resizes them to card size and stores a small WebP copy, metadata is removed
 - New pictures can be added without code: one image in `backend/card_backgrounds` plus one entry in its `manifest.json`
 - Pictures are loaded lazily and cached by the browser, also with many servers
-- Usage bars on the server cards are neutral grey at normal load, yellow from 70 % and red from 90 %
-- Marketplace: templates can now be submitted in the panel under Templates, instead of by e-mail. Every template and every new version waits in a review queue (submitted, in review, approved, rejected). Only approved templates are listed, and a rejection comes with a reason the person can read
-- Marketplace: a Review tab for administrators to check egg, install script and variables, and to approve or reject with a note
-- Marketplace: templates have versions. Servers made from a template remember it and show "Update available" once a newer version is approved. An administrator applies it on the server page, it takes effect at the next start
-- Marketplace: trust levels. Catalog packages are verified, templates from the panel are community templates unless the team marks them verified
-- Marketplace: filter by type (Games, Bots, Web, Databases, Tools) and by source, sort by newest or popular. Panel templates count the servers made from them
-- Marketplace: create a server straight from a template, with node, port and resources in the same dialog and the settings filled with the defaults of the template
+- Usage bars on the server cards take the colour of the server status: green while it runs, yellow while it starts
 
 ### Update
 
 - Database migration `0031`: new columns on `eggs` and `servers` and a table `server_card_images`. Existing servers start on Automatic and need no changes
 - New Python dependency: Pillow (installed by `pip install .`). Without it the panel still runs, only uploading an own image is refused
-- Database migration `0032` (runs after `0031`). Installed catalog packages stay approved and verified, and servers that already use the egg of an installed package are linked to it.
+- Database migrations `0032` and `0033`: 0032 added tables for a template review in the marketplace, 0033 removes them again because that feature was taken out before the release. The marketplace works as before
 
 ## 0.3.5-beta (2026-11-24)
 

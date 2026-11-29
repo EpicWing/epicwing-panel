@@ -508,5 +508,3 @@ body:has(.server-detail-shell) {
 :root[data-theme="light"] .kind-modpack { --kind: #c9304a; }
 :root[data-theme="light"] .kind-database { --kind: #4a6283; }
 :root[data-theme="light"] .kind-voice { --kind: #a3317f; }
-.kind-tool { --kind: #a3a3ad; }
-:root[data-theme="light"] .kind-tool { --kind: #55555f; }

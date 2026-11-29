@@ -199,12 +199,6 @@ class ServerOut(BaseModel):
     # Resolved by the backend: the picture the card shows and where it came from.
     card_background_url: str = ""
     card_background_source: str = "default"
-    # The marketplace template the server came from, if any.
-    template_id: uuid.UUID | None = None
-    template_name: str = ""
-    template_version: str | None = None
-    template_latest_version: str | None = None
-    template_update_available: bool = False
     created_at: datetime
 
     @field_validator("card_background_key")

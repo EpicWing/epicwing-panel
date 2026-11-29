@@ -21,17 +21,7 @@ from app.agentlink.console import hub
 from app.agentlink.registry import registry
 from app.config import get_settings
 from app.db import get_db
-from app.models import (
-    Allocation,
-    Egg,
-    EggVariable,
-    InstalledPackage,
-    Node,
-    Server,
-    ServerVariable,
-    User,
-)
-from app.schemas.marketplace import is_newer
+from app.models import Allocation, Egg, EggVariable, Node, Server, ServerVariable, User
 from app.schemas.server import AllocationRef, ServerCreate, ServerOut, ServerUpdate
 from app.security.apikeys import ServerAuth
 from app.security.permissions import Permission, require
@@ -168,11 +158,6 @@ def _outs(
                 for v in db.scalars(select(EggVariable).where(EggVariable.user_viewable.is_(False)))
             }
     is_admin_viewer = viewer is None or is_server_admin(db, viewer)
-    template_ids = {s.template_id for s in servers if s.template_id}
-    templates: dict[uuid.UUID, InstalledPackage] = {}
-    if template_ids:
-        query = select(InstalledPackage).where(InstalledPackage.id.in_(template_ids))
-        templates = {t.id: t for t in db.scalars(query)}
     outs = []
     for server in servers:
         out = ServerOut.model_validate(server)
@@ -225,16 +210,6 @@ def _outs(
         out.live_disk_used_bytes = live.get("disk_used_bytes")
         out.live_network_rx_bytes = live.get("network_rx_bytes")
         out.live_network_tx_bytes = live.get("network_tx_bytes")
-        template = templates.get(server.template_id) if server.template_id else None
-        if template is not None:
-            out.template_name = template.name
-            out.template_latest_version = template.version
-            # Only an approved version that is newer than the one of the server counts.
-            out.template_update_available = (
-                (template.status or "approved") == "approved"
-                and template.egg_id == server.egg_id
-                and is_newer(template.version, server.template_version)
-            )
         outs.append(out)
     return outs
 
@@ -286,26 +261,6 @@ def get_server(server_id: uuid.UUID, auth: ServerView, db: DbSession) -> ServerO
 def create_server(
     body: ServerCreate, request: Request, auth: ManageServers, db: DbSession
 ) -> ServerOut:
-    return create_server_record(db, body, request, auth)
-
-
-def _template_of_egg(db: Session, egg_id: uuid.UUID) -> InstalledPackage | None:
-    return db.scalar(
-        select(InstalledPackage).where(
-            InstalledPackage.egg_id == egg_id,
-            func.coalesce(InstalledPackage.status, "approved") == "approved",
-        )
-    )
-
-
-def create_server_record(
-    db: Session,
-    body: ServerCreate,
-    request: Request,
-    auth: AuthContext,
-    template: InstalledPackage | None = None,
-) -> ServerOut:
-    """Creates a server. Also used by the one-click deploy of the marketplace."""
     if db.get(User, body.owner_id) is None:
         raise _not_found("User not found.")
     node = db.get(Node, body.node_id)
@@ -340,13 +295,6 @@ def create_server_record(
         disk_mb=body.disk_mb,
         status="new",
     )
-    # A server from the egg of a template remembers the template and its version,
-    # so it can show when a newer version was approved.
-    if template is None:
-        template = _template_of_egg(db, egg.id)
-    if template is not None and template.egg_id == egg.id:
-        server.template_id = template.id
-        server.template_version = template.version
     db.add(server)
     db.flush()
     for index, allocation_id in enumerate(wanted):
@@ -378,66 +326,7 @@ def create_server_record(
         target_type="server",
         target_id=str(server.id),
         ip=audit.client_ip(request),
-        details={
-            "name": server.name,
-            "node": node.name,
-            "egg": egg.name,
-            **({"template": server.template_version} if server.template_id else {}),
-        },
-    )
-    return _outs(db, [server], auth.user)[0]
-
-
-@router.post("/{server_id}/template-update")
-def apply_template_update(request: Request, auth: ServerView, db: DbSession) -> ServerOut:
-    """Takes image, start command and variables of the newest template version.
-
-    The values of the server stay. New variables get their default, variables the
-    template no longer has are removed. The change applies at the next start.
-    """
-    # Image and start command are decided by administrators, like in update_server.
-    if not auth.is_admin:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "Only administrators can apply a template update."
-        )
-    server = auth.server
-    template = db.get(InstalledPackage, server.template_id) if server.template_id else None
-    if template is None:
-        raise _conflict("This server does not come from a marketplace template.")
-    if template.egg_id != server.egg_id:
-        raise _conflict("The server no longer uses the egg of its template.")
-    if not is_newer(template.version, server.template_version):
-        raise _conflict("This server is already up to date.")
-    egg = db.get(Egg, server.egg_id)
-    if egg is None:
-        raise _not_found("Egg not found.")
-    old_version = server.template_version
-    server.image = egg.docker_image
-    server.startup = egg.startup
-    egg_variables = {v.env_variable: v for v in _egg_variables(db, egg.id)}
-    current = {
-        v.env_variable: v
-        for v in db.scalars(select(ServerVariable).where(ServerVariable.server_id == server.id))
-    }
-    for env, row in current.items():
-        if env not in egg_variables:
-            db.delete(row)
-    for env, variable in egg_variables.items():
-        if env not in current:
-            value = variable.default_value
-            if variable.secret:
-                value = secretvars.seal(value)
-            db.add(ServerVariable(server_id=server.id, env_variable=env, value=value))
-    server.template_version = template.version
-    db.commit()
-    audit.record(
-        db,
-        "server.template_update",
-        actor_id=auth.user.id,
-        target_type="server",
-        target_id=str(server.id),
-        ip=audit.client_ip(request),
-        details={"template": template.name, "from": old_version, "to": template.version},
+        details={"name": server.name, "node": node.name, "egg": egg.name},
     )
     return _outs(db, [server], auth.user)[0]
 

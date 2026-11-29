@@ -18,7 +18,6 @@ const AdminDatabasesView = () => import("../views/AdminDatabasesView.vue");
 const AdminGuideView = () => import("../views/AdminGuideView.vue");
 const AdminActivityView = () => import("../views/AdminActivityView.vue");
 const MarketplaceView = () => import("../views/MarketplaceView.vue");
-const SubmissionsView = () => import("../views/SubmissionsView.vue");
 const StorageView = () => import("../views/StorageView.vue");
 
 const ApiKeysView = () => import("../views/ApiKeysView.vue");
@@ -98,12 +97,6 @@ const router = createRouter({
       name: "admin-activity",
       component: AdminActivityView,
       meta: { requiresAuth: true, requiresAdmin: true },
-    },
-    {
-      path: "/submissions",
-      name: "submissions",
-      component: SubmissionsView,
-      meta: { requiresAuth: true },
     },
     {
       path: "/admin/marketplace",

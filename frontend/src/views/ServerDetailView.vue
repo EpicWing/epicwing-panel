@@ -52,10 +52,6 @@ interface ServerData extends CardBackgroundState {
   allocations: Allocation[];
   permissions?: string[];
   live_disk_used_bytes?: number | null;
-  template_name?: string;
-  template_version?: string | null;
-  template_latest_version?: string | null;
-  template_update_available?: boolean;
 }
 
 const route = useRoute();
@@ -174,26 +170,6 @@ function reloadPage(): void {
 
 function onAllocationsChanged(rows: Allocation[]): void {
   if (server.value) server.value.allocations = rows;
-}
-
-const templateBusy = ref(false);
-const templateError = ref("");
-const templateDone = ref("");
-
-// Takes image, start command and settings of the newest approved template version.
-async function applyTemplateUpdate(): Promise<void> {
-  if (!server.value || templateBusy.value) return;
-  templateBusy.value = true;
-  templateError.value = "";
-  try {
-    const updated = await api<ServerData>(`/servers/${server.value.id}/template-update`, { method: "POST" });
-    Object.assign(server.value, updated);
-    templateDone.value = `Now on version ${updated.template_version}. It applies at the next start.`;
-  } catch (cause) {
-    templateError.value = message(cause);
-  } finally {
-    templateBusy.value = false;
-  }
 }
 
 function message(cause: unknown): string {
@@ -795,31 +771,6 @@ onMounted(async () => {
             </span>
           </div>
           <span class="inline-flex items-center rounded-full border border-ink-700 bg-ink-900 px-3 py-1.5 text-sm font-medium text-ink-200 shadow-sm">Uptime: {{ uptimeText() }}</span>
-        </div>
-
-        <div
-          v-if="active === 'home' && (server.template_update_available || templateDone)"
-          class="flex flex-wrap items-center gap-3 rounded-xl border border-ink-700 bg-ink-900 px-4 py-3 text-sm"
-        >
-          <span class="h-2 w-2 shrink-0 rounded-full bg-accent-500" aria-hidden="true" />
-          <p v-if="templateDone" class="min-w-0 flex-1 text-ink-300">{{ templateDone }}</p>
-          <p v-else class="min-w-0 flex-1 text-ink-300">
-            Update available: {{ server.template_name }}
-            <span class="font-mono text-ink-100">{{ server.template_latest_version }}</span>
-            <span class="text-ink-500">(this server uses {{ server.template_version || "an older version" }})</span>
-          </p>
-          <template v-if="!templateDone">
-            <button
-              v-if="auth.state.user?.is_admin"
-              class="shrink-0 rounded-lg border border-ink-700 px-3 py-1.5 text-sm text-ink-100 transition hover:border-accent-500 hover:text-accent-400 disabled:opacity-40"
-              :disabled="templateBusy"
-              @click="applyTemplateUpdate"
-            >
-              {{ templateBusy ? "Updating…" : "Apply update" }}
-            </button>
-            <span v-else class="shrink-0 text-xs text-ink-500">An administrator can apply it.</span>
-          </template>
-          <p v-if="templateError" class="w-full text-sm text-bad">{{ templateError }}</p>
         </div>
 
         <div v-if="active === 'home'" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

@@ -89,13 +89,14 @@ const stats = computed(() => {
   ];
 });
 
-// Normal load stays neutral; colour only shows up when a limit gets close.
-function barColor(pct: number): string {
-  if (pct >= 90) {
-    return "bg-bad";
-  }
-  return pct >= 70 ? "bg-warn" : "bg-ink-400";
-}
+// The bars take the colour of the server status. Offline servers show no bars,
+// red stays for the pill and the card.
+const BAR_COLORS: Record<ServerItem["status"], string> = {
+  running: "bg-ok",
+  starting: "bg-warn",
+  offline: "bg-bad",
+};
+const barColor = computed(() => BAR_COLORS[props.server.status]);
 
 async function copyAddress() {
   try {
@@ -267,7 +268,7 @@ async function copyAddress() {
           <div
             v-if="stat.pct !== undefined"
             class="h-full rounded-full transition-[width,background-color] duration-700 ease-out"
-            :class="barColor(stat.pct)"
+            :class="barColor"
             :style="{ width: `${Math.min(100, Math.max(0, stat.pct))}%` }"
           ></div>
         </div>
