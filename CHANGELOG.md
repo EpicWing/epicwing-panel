@@ -1,22 +1,39 @@
 # Changelog
 
-## Unreleased
+## 0.3.6-beta (2026-11-29)
 
 ### What's new
 
-- Server cards: each card can now show a background picture behind the name and the usage bars. A dark shade keeps the text readable, offline servers show the picture greyed out
-- Card background per server (Settings tab, for admins and members who may change settings): Automatic, EpicWing preset, own image or the standard background
-- Automatic uses the picture set on the egg. Eggs have a new "Card background" field. The bundled bots and the website get a calm circuit picture by default, all other eggs show the neutral standard background; an egg that already has a choice is never changed
-- Own images: PNG, JPEG or WebP up to 8 MB. The panel resizes them to card size and stores a small WebP copy, metadata is removed
-- New pictures can be added without code: one image in `backend/card_backgrounds` plus one entry in its `manifest.json`
-- Pictures are loaded lazily and cached by the browser, also with many servers
-- Phones and small screens: the sidebar opens as a menu from the top bar, dialogs scroll, the file manager and the server page fit the narrow width
+- Server cards can now show a background picture behind the name and the usage bars. A dark shade on top keeps the text readable, and offline servers show the picture greyed out
+- Each server has a card background setting in its Settings tab (for admins and members who may change settings): Automatic, a preset, an own image or the standard background
+- Automatic uses the picture set on the egg. Eggs have a new "Card background" field. The bundled Discord bots and the static website use the circuit picture, all other eggs show the EpicWing standard background. An egg that already has a choice is never changed
+- Two pictures ship with the panel: the EpicWing standard background and Circuit. Both are calm and dark, so the status and the bars stay the first thing you see
+- Own images: PNG, JPEG or WebP up to 8 MB. The panel scales them to card size, stores a small WebP copy and removes the metadata
+- More pictures can be added without touching code: put one image into `backend/card_backgrounds` and add an entry to its `manifest.json`
+- Pictures load lazily and the browser caches them, so the overview stays quick with many servers
+- Phones and small screens: the sidebar opens as a menu from the top bar, dialogs scroll instead of running off the screen, and the file manager and the server page fit the narrow width
 
 ### Update
 
-- Database migration `0031`: new columns on `eggs` and `servers` and a table `server_card_images`. Existing servers start on Automatic and need no changes
-- New Python dependency: Pillow (installed by `pip install .`). Without it the panel still runs, only uploading an own image is refused
-- Database migrations `0032` and `0033`: 0032 added tables for a template review in the marketplace, 0033 removes them again because that feature was taken out before the release. The marketplace works as before
+Panel (makes a database backup first). This release has database migrations up to `0033`. They add the card background columns on `eggs` and `servers` and a table `server_card_images`; existing servers start on Automatic and need no changes. The new Python dependency Pillow is installed by the update. Without it the panel still runs, only uploading an own image is refused.
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update panel
+```
+
+Updating the nodes is optional: the agent is the same as in 0.3.5-beta, only its version number changes. Nodes on 0.3.5-beta keep working with this panel. If you want the same version everywhere:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update node
+```
+
+### New install
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) panel
+```
+
+Use a domain name for the panel, not an IP address, and give an e-mail for Let's Encrypt when the installer asks. Nodes need this to connect.
 
 ## 0.3.5-beta (2026-11-24)
 
