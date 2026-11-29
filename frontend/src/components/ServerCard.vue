@@ -45,8 +45,6 @@ const tone = computed(
         pill: "bg-ok/10 ring-ok/25",
         // On a picture the pill needs a solid base to stay readable.
         pillOnImage: "bg-ink-900/85 ring-ok/40 backdrop-blur-sm",
-        line: "via-ok/70",
-        glow: "from-ok/[0.08]",
         tile: "bg-ok/10 text-ok ring-ok/20",
       },
       starting: {
@@ -55,8 +53,6 @@ const tone = computed(
         pill: "bg-warn/10 ring-warn/25",
         // On a picture the pill needs a solid base to stay readable.
         pillOnImage: "bg-ink-900/85 ring-warn/40 backdrop-blur-sm",
-        line: "via-warn/70",
-        glow: "from-warn/[0.08]",
         tile: "bg-warn/10 text-warn ring-warn/20",
       },
       offline: {
@@ -65,8 +61,6 @@ const tone = computed(
         pill: "bg-bad/10 ring-bad/25",
         // On a picture the pill needs a solid base to stay readable.
         pillOnImage: "bg-ink-900/85 ring-bad/40 backdrop-blur-sm",
-        line: "via-bad/40",
-        glow: "from-bad/[0.05]",
         tile: "bg-bad/10 text-bad ring-bad/20",
       },
     })[props.server.status],
@@ -144,18 +138,6 @@ async function copyAddress() {
       />
       <span class="absolute inset-0" :class="layout === 'list' ? 'card-bg-shade-list' : 'card-bg-shade'"></span>
     </div>
-    <!-- Soft colour glow in the top-left, tinted by status -->
-    <span
-      aria-hidden="true"
-      class="pointer-events-none absolute inset-0 bg-radial-[at_0%_0%] to-transparent to-60%"
-      :class="tone.glow"
-    ></span>
-    <!-- Subtle status line along the top edge -->
-    <span
-      aria-hidden="true"
-      class="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent to-transparent"
-      :class="tone.line"
-    ></span>
 
     <div class="relative min-w-0" :class="layout === 'list' ? 'flex-1 basis-72' : ''">
       <div class="flex items-center justify-between gap-3">
