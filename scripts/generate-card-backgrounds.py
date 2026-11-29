@@ -54,15 +54,13 @@ def grain(img: Image.Image, amount: int = 6, seed: int = 1) -> Image.Image:
 
 
 def epicwing() -> Image.Image:
-    """Neutral default: dark graphite with a soft gold light and fine diagonal lines."""
+    """Neutral default: dark graphite with fine diagonal lines, no colour of its own."""
     img = vertical((22, 21, 26), (12, 12, 15))
-    glow(img, W * 0.82, H * 0.05, 260, (212, 160, 60), 0.55)
-    glow(img, W * 0.1, H * 1.0, 220, (90, 70, 40), 0.35)
     lines = Image.new("L", (W, H), 0)
     d = ImageDraw.Draw(lines)
     for i in range(-H, W, 22):
         d.line([(i, H), (i + H, 0)], fill=14, width=1)
-    img.paste(Image.new("RGB", (W, H), (220, 180, 100)), mask=lines)
+    img.paste(Image.new("RGB", (W, H), (170, 170, 180)), mask=lines)
     return grain(img, 5)
 
 
