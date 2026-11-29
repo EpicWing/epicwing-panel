@@ -10,7 +10,7 @@
 - Own images: PNG, JPEG or WebP up to 8 MB. The panel resizes them to card size and stores a small WebP copy, metadata is removed
 - New pictures can be added without code: one image in `backend/card_backgrounds` plus one entry in its `manifest.json`
 - Pictures are loaded lazily and cached by the browser, also with many servers
-- Usage bars on the server cards take the colour of the server status: green while it runs, yellow while it starts
+- Phones and small screens: the sidebar opens as a menu from the top bar, dialogs scroll, the file manager and the server page fit the narrow width
 
 ### Update
 
