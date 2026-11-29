@@ -42,7 +42,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
         role="dialog"
         aria-modal="true"
         :aria-label="title"
-        class="w-full max-w-lg rounded-xl border border-ink-700 bg-ink-900 p-6 shadow-2xl"
+        class="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-ink-700 bg-ink-900 p-4 shadow-2xl sm:p-6"
       >
         <div class="mb-4 flex items-start justify-between gap-4">
           <h2 class="text-xl font-semibold">{{ title }}</h2>

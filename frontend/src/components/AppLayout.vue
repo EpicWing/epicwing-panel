@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 import { loadPanel, panelState } from "../lib/panel";
 import { auth } from "../stores/auth";
@@ -28,6 +28,34 @@ interface NavSection {
 
 const { t } = useI18n();
 const router = useRouter();
+const route = useRoute();
+
+// Mobile: the sidebar becomes a drawer that the hamburger button opens.
+const menuOpen = ref(false);
+
+function closeMenu() {
+  menuOpen.value = false;
+}
+
+// Any link or button inside the drawer (page links and the server tabs) closes it.
+function onDrawerClick(event: MouseEvent) {
+  if ((event.target as HTMLElement | null)?.closest("a, button")) closeMenu();
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape") closeMenu();
+}
+
+watch(() => route.fullPath, closeMenu);
+watch(menuOpen, (open) => {
+  document.body.style.overflow = open ? "hidden" : "";
+});
+
+onMounted(() => window.addEventListener("keydown", onKeydown));
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onKeydown);
+  document.body.style.overflow = "";
+});
 
 onMounted(() => void loadPanel());
 
@@ -90,19 +118,6 @@ const switchLink = computed<{ label: string; to: string; badge?: string } | null
   return null;
 });
 
-const mobileLinks = computed(() => {
-  const links = sections.value
-    .flatMap((s) => s.items)
-    .filter((i): i is NavItem & { to: string } => !!i.to);
-  if (switchLink.value) {
-    links.push({ label: switchLink.value.label, to: switchLink.value.to });
-  }
-  if (props.area === "user") {
-    links.push({ label: t("nav.settings"), to: "/settings" });
-  }
-  return links;
-});
-
 const paletteKey = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl K";
 
 function openPalette() {
@@ -119,10 +134,19 @@ async function logout() {
 </script>
 
 <template>
-  <div class="flex" :class="props.minimal ? 'server-detail-shell h-screen overflow-hidden' : props.pinFooter ? 'h-screen overflow-hidden' : 'min-h-screen'">
+  <div class="flex" :class="props.minimal ? 'server-detail-shell h-dvh overflow-hidden' : props.pinFooter ? 'h-dvh overflow-hidden' : 'min-h-dvh'">
+    <div
+      v-if="menuOpen"
+      class="fixed inset-0 z-40 bg-black/60 md:hidden"
+      aria-hidden="true"
+      @click="closeMenu"
+    ></div>
+
     <aside
-      class="sticky top-0 hidden h-screen shrink-0 flex-col border-r border-ink-700 bg-ink-900 md:flex"
-      :class="props.minimal ? 'w-60' : 'w-60'"
+      id="main-menu"
+      class="fixed inset-y-0 left-0 z-50 flex h-dvh w-72 max-w-[85vw] shrink-0 flex-col border-r border-ink-700 bg-ink-900 transition-transform duration-200 md:sticky md:top-0 md:z-auto md:w-60 md:max-w-none md:translate-x-0"
+      :class="menuOpen ? 'translate-x-0' : '-translate-x-full'"
+      @click="onDrawerClick"
     >
       <div class="flex items-center gap-2.5 py-5" :class="props.minimal ? 'justify-center px-3' : 'px-5'">
         <RouterLink to="/" class="flex items-center gap-2.5 rounded outline-offset-4">
@@ -146,7 +170,7 @@ async function logout() {
             <RouterLink
               v-if="item.to"
               :to="item.to"
-              class="mb-0.5 block rounded-md px-3 py-1.5 text-sm text-ink-300 transition hover:bg-ink-800 hover:text-ink-100"
+              class="mb-0.5 block rounded-md px-3 py-2.5 text-sm text-ink-300 transition hover:bg-ink-800 hover:text-ink-100 md:py-1.5"
               exact-active-class="!bg-accent-500/15 !text-accent-400"
             >
               <span class="flex items-center justify-between gap-2">
@@ -175,7 +199,13 @@ async function logout() {
         <slot name="sidebar-footer" />
       </div>
 
-      <div v-if="!props.minimal" class="space-y-3 border-t border-ink-700 p-4">
+      <div v-if="props.minimal" class="border-t border-ink-700 p-4 md:hidden">
+        <button class="text-sm text-ink-300 transition hover:text-accent-400" @click="logout">
+          {{ t("common.signOut") }}
+        </button>
+      </div>
+
+      <div v-if="!props.minimal" class="space-y-3 border-t border-ink-700 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <button
           type="button"
           class="flex w-full items-center gap-2 rounded-md border border-ink-700 px-3 py-1.5 text-sm text-ink-400 transition hover:border-ink-600 hover:text-ink-100"
@@ -213,37 +243,31 @@ async function logout() {
     </aside>
 
     <div class="flex min-w-0 flex-1 flex-col">
-      <header class="border-b border-ink-700 bg-ink-900 md:hidden">
-        <div class="flex items-center justify-between px-4 py-3">
-          <div class="flex items-center gap-2">
-            <RouterLink to="/" class="flex items-center gap-2">
-              <LogoMark class="h-5 w-5 text-accent-500" />
-              <span class="text-sm font-semibold">{{ panelState.name }}</span>
-            </RouterLink>
-          </div>
-          <div class="flex items-center gap-4">
-            <button type="button" class="text-ink-300" aria-label="Search" @click="openPalette"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m21 21-4.3-4.3M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z" /></svg></button>
-            <button class="text-sm text-ink-300" @click="logout">{{ t("common.signOut") }}</button>
-          </div>
-        </div>
-        <nav class="flex gap-4 overflow-x-auto px-4 pb-3 text-sm">
-          <RouterLink
-            v-for="item in mobileLinks"
-            :key="item.to"
-            :to="item.to"
-            class="whitespace-nowrap text-ink-300"
-            exact-active-class="!text-accent-400"
+      <header class="sticky top-0 z-30 border-b border-ink-700 bg-ink-900 pt-[env(safe-area-inset-top)] md:hidden">
+        <div class="flex items-center gap-3 px-3 py-2">
+          <button
+            type="button"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-ink-200 hover:bg-ink-800"
+            aria-label="Menu"
+            aria-controls="main-menu"
+            :aria-expanded="menuOpen"
+            @click="menuOpen = !menuOpen"
           >
-            {{ item.label }}
+            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </button>
+          <RouterLink to="/" class="flex min-w-0 flex-1 items-center gap-2">
+            <LogoMark class="h-5 w-5 shrink-0 text-accent-500" />
+            <span class="truncate text-sm font-semibold">{{ props.minimal ? title : panelState.name }}</span>
           </RouterLink>
-        </nav>
+          <button type="button" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-ink-300 hover:bg-ink-800" aria-label="Search" @click="openPalette"><svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m21 21-4.3-4.3M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z" /></svg></button>
+        </div>
       </header>
 
       <main class="min-w-0 flex-1" :class="props.minimal || props.pinFooter ? 'overflow-y-auto' : ''">
-        <div class="page-in w-full px-4 py-6 lg:px-8" :class="wide ? 'mx-auto max-w-[2400px]' : 'mx-auto max-w-[2000px]'">
-          <div v-if="!hideHeader" class="mb-5 flex items-end justify-between gap-4">
-            <div>
-              <h1 :class="hero ? 'text-3xl font-semibold tracking-tight' : 'text-3xl font-semibold tracking-tight'">{{ title }}</h1>
+        <div class="page-in w-full px-3 py-4 sm:px-4 sm:py-6 lg:px-8" :class="wide ? 'mx-auto max-w-[2400px]' : 'mx-auto max-w-[2000px]'">
+          <div v-if="!hideHeader" class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+            <div class="min-w-0">
+              <h1 class="break-words text-2xl font-semibold tracking-tight sm:text-3xl">{{ title }}</h1>
               <p v-if="subtitle" class="mt-1 text-sm text-ink-400">{{ subtitle }}</p>
             </div>
             <slot name="actions" />

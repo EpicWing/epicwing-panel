@@ -953,10 +953,10 @@ watch(blocked, (value) => {
     <div v-if="dragging" class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border-4 border-dashed border-accent-500 bg-ink-950/70 text-lg font-semibold text-accent-300">Drop files or folders to upload</div>
     <div v-if="!editor" class="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h2 class="text-4xl font-bold">Files</h2>
+        <h2 class="text-3xl font-bold sm:text-4xl">Files</h2>
         <p class="mt-2 text-sm text-ink-400">Your server's files.</p>
       </div>
-      <div v-if="!blocked" class="flex gap-2">
+      <div v-if="!blocked" class="flex w-full flex-wrap gap-2 sm:w-auto">
         <button class="rounded-lg border border-ink-700 px-4 py-2 text-sm text-ink-200 hover:bg-ink-800 disabled:opacity-50" :disabled="busy" @click="openDialog('folder')">New Folder</button>
         <button class="rounded-lg border border-ink-700 px-4 py-2 text-sm text-ink-200 hover:bg-ink-800 disabled:opacity-50" :disabled="busy" @click="openDialog('file')">New File</button>
         <div class="relative">
@@ -988,7 +988,7 @@ watch(blocked, (value) => {
             <button v-else class="rounded px-1.5 py-0.5 hover:bg-ink-800 hover:text-accent-300" @click="goTo(crumb.path)">{{ crumb.name }}</button>
           </template>
         </nav>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <select v-model="language" title="Language" class="rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-ink-200 focus:border-accent-500 focus:outline-none">
             <option v-for="item in LANGUAGES" :key="item.id" :value="item.id">{{ item.label }}</option>
           </select>
@@ -996,7 +996,7 @@ watch(blocked, (value) => {
           <button class="rounded-lg bg-accent-500 px-4 py-2 text-sm font-semibold text-ink-950 disabled:opacity-50" :disabled="saving || !dirty" @click="save">{{ saving ? "Saving…" : "Save" }}</button>
         </div>
       </div>
-      <div class="overflow-hidden rounded-xl border border-ink-700 focus-within:border-accent-500" style="height: calc(100vh - 8.5rem); min-height: 24rem">
+      <div class="h-[calc(100dvh-13rem)] min-h-[20rem] overflow-hidden rounded-xl border border-ink-700 focus-within:border-accent-500 md:h-[calc(100dvh-8.5rem)] md:min-h-[24rem]">
         <CodeEditor v-model="editor.content" :language="language" @save="save" />
       </div>
     </div>
@@ -1071,7 +1071,7 @@ watch(blocked, (value) => {
       </div>
     </div>
 
-    <div v-if="!editor && !blocked && (selectedEntries.length > 0 || progress)" class="fixed bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-ink-700 bg-ink-900 px-4 py-3 text-sm shadow-2xl">
+    <div v-if="!editor && !blocked && (selectedEntries.length > 0 || progress)" class="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-20 flex w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-xl border border-ink-700 bg-ink-900 px-3 py-3 text-sm shadow-2xl sm:bottom-6 sm:w-auto sm:flex-nowrap sm:gap-3 sm:px-4">
       <span v-if="progress" class="text-ink-300">{{ progress }}</span>
       <template v-else>
         <span class="text-ink-300">{{ selectedEntries.length }} selected</span>
@@ -1083,7 +1083,7 @@ watch(blocked, (value) => {
     </div>
     <Teleport to="body">
       <div v-if="dialog && dialogText" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" @mousedown.self="closeDialog">
-        <form role="dialog" aria-modal="true" :aria-label="dialogText.title" class="w-full max-w-lg rounded-xl border border-ink-700 bg-ink-900 p-6 shadow-2xl" @submit.prevent="submitDialog" @keydown.esc="closeDialog">
+        <form role="dialog" aria-modal="true" :aria-label="dialogText.title" class="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-ink-700 bg-ink-900 p-4 shadow-2xl sm:p-6" @submit.prevent="submitDialog" @keydown.esc="closeDialog">
           <div class="flex items-start justify-between gap-4">
             <h3 class="text-xl font-semibold text-ink-100">{{ dialogText.title }}</h3>
             <button type="button" class="flex h-8 w-8 items-center justify-center rounded-md text-ink-400 hover:bg-ink-800 hover:text-ink-100" aria-label="Close" @click="closeDialog">
