@@ -48,6 +48,10 @@ class Egg(Base):
     install_script: Mapped[str] = mapped_column(Text, default="")
     # The rest of the Pterodactyl format as JSON text, for import and export.
     config: Mapped[str] = mapped_column(Text, default="{}", server_default="{}")
+    # Key into the card background registry (backend/card_backgrounds/manifest.json).
+    # NULL means not decided yet, so bundled defaults may fill it in. An empty string
+    # means the admin chose no motif and the neutral default applies.
+    card_background: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

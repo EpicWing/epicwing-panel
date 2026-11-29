@@ -77,6 +77,9 @@ def world(client, user, db_session, monkeypatch):
 # Path, method and body for every endpoint with server_id that needs a permission.
 DENIED_FOR_VIEWERS = [
     ("PATCH", "", {"name": "x"}),
+    ("PATCH", "", {"card_background_mode": "default"}),
+    ("PUT", "/card-background", None),
+    ("DELETE", "/card-background", None),
     ("POST", "/install", None),
     ("POST", "/power", {"action": "start"}),
     ("POST", "/console/ticket", {}),
@@ -155,6 +158,7 @@ DENIED_FOR_VIEWERS = [
 NOT_IN_MATRIX = {
     ("GET", "/"),  # Ansicht: server.view reicht
     ("GET", "/ddos"),  # view: server.view is enough, read only
+    ("GET", "/card-background"),  # view: the card picture, read only
 }
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 

@@ -140,6 +140,8 @@ class ServerUpdate(CleanedFields):
     auto_restart: str | None = Field(default=None, pattern="^(off|crash|always)$")
     auto_restart_delay: int | None = Field(default=None, ge=5, le=3600)
     auto_restart_max_failures: int | None = Field(default=None, ge=0, le=100)
+    card_background_mode: str | None = Field(default=None, pattern="^(auto|preset|upload|default)$")
+    card_background_key: str | None = Field(default=None, max_length=64)
 
     @field_validator("memory_mb", "cpus", "disk_mb")
     @classmethod
@@ -190,4 +192,11 @@ class ServerOut(BaseModel):
     live_disk_used_bytes: int | None = None
     live_network_rx_bytes: int | None = None
     live_network_tx_bytes: int | None = None
+    card_background_mode: str = "auto"
+    card_background_key: str | None = None
+    # True when an own image is stored, also while another mode is chosen.
+    card_background_has_image: bool = False
+    # Resolved by the backend: the picture the card shows and where it came from.
+    card_background_url: str = ""
+    card_background_source: str = "default"
     created_at: datetime

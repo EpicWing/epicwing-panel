@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 export interface ServerItem {
@@ -13,6 +13,9 @@ export interface ServerItem {
   cpuPct?: number;
   ramPct?: number;
   diskPct?: number;
+  // Finished picture URL from the backend (card_background_url). Without it the card
+  // looks as before.
+  background?: string;
 }
 
 const props = defineProps<{ server: ServerItem; demo?: boolean; layout?: "grid" | "list" }>();
@@ -20,6 +23,18 @@ const emit = defineEmits<{ open: [id: string] }>();
 
 const { t } = useI18n();
 const copied = ref(false);
+// The picture fades in once it has loaded; if it fails, the card stays plain.
+const bgLoaded = ref(false);
+const bgFailed = ref(false);
+const hasBackground = computed(() => !!props.server.background && !bgFailed.value);
+
+watch(
+  () => props.server.background,
+  () => {
+    bgLoaded.value = false;
+    bgFailed.value = false;
+  },
+);
 
 const tone = computed(
   () =>
@@ -28,6 +43,8 @@ const tone = computed(
         text: "text-ok",
         dot: "bg-ok",
         pill: "bg-ok/10 ring-ok/25",
+        // On a picture the pill needs a solid base to stay readable.
+        pillOnImage: "bg-ink-900/85 ring-ok/40 backdrop-blur-sm",
         line: "via-ok/70",
         glow: "from-ok/[0.08]",
         tile: "bg-ok/10 text-ok ring-ok/20",
@@ -36,6 +53,8 @@ const tone = computed(
         text: "text-warn",
         dot: "bg-warn",
         pill: "bg-warn/10 ring-warn/25",
+        // On a picture the pill needs a solid base to stay readable.
+        pillOnImage: "bg-ink-900/85 ring-warn/40 backdrop-blur-sm",
         line: "via-warn/70",
         glow: "from-warn/[0.08]",
         tile: "bg-warn/10 text-warn ring-warn/20",
@@ -44,6 +63,8 @@ const tone = computed(
         text: "text-bad",
         dot: "bg-bad",
         pill: "bg-bad/10 ring-bad/25",
+        // On a picture the pill needs a solid base to stay readable.
+        pillOnImage: "bg-ink-900/85 ring-bad/40 backdrop-blur-sm",
         line: "via-bad/40",
         glow: "from-bad/[0.05]",
         tile: "bg-bad/10 text-bad ring-bad/20",
@@ -102,6 +123,27 @@ async function copyAddress() {
     @keydown.enter="emit('open', server.id)"
     @keydown.space.prevent="emit('open', server.id)"
   >
+    <!-- Background picture, purely decorative. Shade on top keeps the text readable. -->
+    <div v-if="hasBackground" aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden">
+      <img
+        :src="server.background"
+        alt=""
+        loading="lazy"
+        decoding="async"
+        draggable="false"
+        class="h-full w-full object-cover transition duration-500 ease-out motion-safe:group-hover/card:scale-[1.03]"
+        :class="
+          !bgLoaded
+            ? 'opacity-0'
+            : server.status === 'offline'
+              ? 'opacity-45 grayscale'
+              : 'opacity-75 group-hover/card:opacity-90'
+        "
+        @load="bgLoaded = true"
+        @error="bgFailed = true"
+      />
+      <span class="absolute inset-0" :class="layout === 'list' ? 'card-bg-shade-list' : 'card-bg-shade'"></span>
+    </div>
     <!-- Soft colour glow in the top-left, tinted by status -->
     <span
       aria-hidden="true"
@@ -115,7 +157,7 @@ async function copyAddress() {
       :class="tone.line"
     ></span>
 
-    <div class="min-w-0" :class="layout === 'list' ? 'flex-1 basis-72' : ''">
+    <div class="relative min-w-0" :class="layout === 'list' ? 'flex-1 basis-72' : ''">
       <div class="flex items-center justify-between gap-3">
         <div class="flex min-w-0 items-center gap-2">
           <h3
@@ -133,7 +175,7 @@ async function copyAddress() {
         </div>
         <span
           class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset"
-          :class="[tone.text, tone.pill]"
+          :class="[tone.text, hasBackground ? tone.pillOnImage : tone.pill]"
         >
           <span class="relative flex h-1.5 w-1.5">
             <span
@@ -191,6 +233,7 @@ async function copyAddress() {
     </div>
 
     <div
+      class="relative"
       :class="
         layout === 'list'
           ? 'grid w-full grid-cols-3 gap-5 sm:w-[24rem] sm:flex-none'

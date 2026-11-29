@@ -13,6 +13,7 @@ from app.api import (
     auth,
     avatars,
     backups,
+    card_backgrounds,
     console_ws,
     eggs,
     health,
@@ -101,6 +102,8 @@ def create_app() -> FastAPI:
     app.include_router(server_ddos.router, prefix="/api")
     app.include_router(server_members.router, prefix="/api")
     app.include_router(avatars.router, prefix="/api")
+    app.include_router(card_backgrounds.router, prefix="/api")
+    app.include_router(card_backgrounds.server_router, prefix="/api")
     app.include_router(backups.router, prefix="/api")
     app.include_router(admin.router, prefix="/api")
     app.include_router(admin_mail_router, prefix="/api")

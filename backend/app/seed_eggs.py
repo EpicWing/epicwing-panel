@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_engine
 from app.models import Egg, EggVariable, Nest
-from app.services import eggio
+from app.services import card_backgrounds, eggio
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "eggs"
 
@@ -46,6 +46,7 @@ def seed(db: Session) -> list[str]:
             db.add(EggVariable(egg_id=egg.id, **variable))
         added.append(f"{entry['nest']}/{fields['name']}")
     db.commit()
+    card_backgrounds.apply_egg_defaults(db)
     return added
 
 
