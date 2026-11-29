@@ -125,6 +125,14 @@ def is_known(key: str) -> bool:
     return key in registry().presets
 
 
+def known_or_none(key: str | None) -> str | None:
+    """key if the motif still exists. A removed motif reads as "not chosen", so forms
+    that send the value back are not rejected. An empty string ("no motif") stays."""
+    if key is None or key == "" or is_known(key):
+        return key
+    return None
+
+
 def default_for_egg(name: str) -> str | None:
     """The bundled motif for an egg name, from the manifest. Exact match, ignoring case."""
     wanted = name.strip().casefold()

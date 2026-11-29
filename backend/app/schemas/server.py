@@ -206,3 +206,10 @@ class ServerOut(BaseModel):
     template_latest_version: str | None = None
     template_update_available: bool = False
     created_at: datetime
+
+    @field_validator("card_background_key")
+    @classmethod
+    def _drop_removed_motif(cls, value: str | None) -> str | None:
+        from app.services.card_backgrounds import known_or_none
+
+        return known_or_none(value)

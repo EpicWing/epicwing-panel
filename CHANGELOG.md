@@ -6,10 +6,11 @@
 
 - Server cards: each card can now show a background picture behind the name and the usage bars. A dark shade keeps the text readable, offline servers show the picture greyed out
 - Card background per server (Settings tab, for admins and members who may change settings): Automatic, EpicWing preset, own image or the standard background
-- Automatic uses the picture set on the egg. Eggs have a new "Card background" field. Common eggs (Minecraft, FiveM, Rust, ARK, Terraria, Palworld, the bundled bots and website) get a matching picture by default; an egg that already has a choice is never changed
+- Automatic uses the picture set on the egg. Eggs have a new "Card background" field. The bundled bots and the website get a calm circuit picture by default, all other eggs show the neutral standard background; an egg that already has a choice is never changed
 - Own images: PNG, JPEG or WebP up to 8 MB. The panel resizes them to card size and stores a small WebP copy, metadata is removed
 - New pictures can be added without code: one image in `backend/card_backgrounds` plus one entry in its `manifest.json`
 - Pictures are loaded lazily and cached by the browser, also with many servers
+- Usage bars on the server cards are neutral grey at normal load, yellow from 70 % and red from 90 %
 - Marketplace: templates can now be submitted in the panel under Templates, instead of by e-mail. Every template and every new version waits in a review queue (submitted, in review, approved, rejected). Only approved templates are listed, and a rejection comes with a reason the person can read
 - Marketplace: a Review tab for administrators to check egg, install script and variables, and to approve or reject with a note
 - Marketplace: templates have versions. Servers made from a template remember it and show "Update available" once a newer version is approved. An administrator applies it on the server page, it takes effect at the next start

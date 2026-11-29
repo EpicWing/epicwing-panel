@@ -89,11 +89,12 @@ const stats = computed(() => {
   ];
 });
 
+// Normal load stays neutral; colour only shows up when a limit gets close.
 function barColor(pct: number): string {
   if (pct >= 90) {
     return "bg-bad";
   }
-  return pct >= 70 ? "bg-warn" : "bg-accent-500";
+  return pct >= 70 ? "bg-warn" : "bg-ink-400";
 }
 
 async function copyAddress() {

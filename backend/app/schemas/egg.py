@@ -231,6 +231,13 @@ class EggOut(BaseModel):
     variables: list[EggVariableOut] = []
     created_at: datetime
 
+    @field_validator("card_background")
+    @classmethod
+    def _drop_removed_motif(cls, value: str | None) -> str | None:
+        from app.services.card_backgrounds import known_or_none
+
+        return known_or_none(value)
+
 
 class EggImport(BaseModel):
     """An egg in Pterodactyl format (PTDL_v1 or PTDL_v2) and the nest for it."""

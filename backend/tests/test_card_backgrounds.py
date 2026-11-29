@@ -26,40 +26,40 @@ def _image(fmt="PNG", size=(1600, 900), color=(200, 40, 40), **save) -> bytes:
 def test_registry_has_default_and_bundled_presets():
     reg = cb.registry()
     assert reg.default in reg.presets
-    for key in ("blocks", "city-night", "wasteland", "jungle", "pixel-world", "meadow"):
+    for key in ("epicwing", "circuit"):
         assert key in reg.presets
         assert reg.presets[key].path.is_file()
 
 
 def test_resolve_upload_uses_own_image():
-    result = cb.resolve(SID, "upload", None, "ab" * 32, "blocks")
+    result = cb.resolve(SID, "upload", None, "ab" * 32, "circuit")
     assert result.source == "upload"
     assert result.url == f"/api/servers/{SID}/card-background?v={'ab' * 8}"
 
 
 def test_resolve_upload_without_image_falls_back_to_default():
-    result = cb.resolve(SID, "upload", None, None, "blocks")
+    result = cb.resolve(SID, "upload", None, None, "circuit")
     assert result.source == "default"
     assert result.url == cb.preset_url(cb.registry().default)
 
 
 def test_resolve_preset():
-    result = cb.resolve(SID, "preset", "jungle", None, "blocks")
-    assert (result.source, result.url) == ("preset", cb.preset_url("jungle"))
+    result = cb.resolve(SID, "preset", "circuit", None, "circuit")
+    assert (result.source, result.url) == ("preset", cb.preset_url("circuit"))
 
 
 def test_resolve_unknown_preset_falls_back_to_default():
-    assert cb.resolve(SID, "preset", "gone", None, "blocks").source == "default"
+    assert cb.resolve(SID, "preset", "gone", None, "circuit").source == "default"
 
 
 def test_resolve_default_ignores_egg():
-    assert cb.resolve(SID, "default", "jungle", "ab" * 32, "blocks").source == "default"
+    assert cb.resolve(SID, "default", "circuit", "ab" * 32, "circuit").source == "default"
 
 
 @pytest.mark.parametrize("mode", ["auto", None])
 def test_resolve_auto_uses_egg_motif(mode):
-    result = cb.resolve(SID, mode, None, None, "blocks")
-    assert (result.source, result.url) == ("egg", cb.preset_url("blocks"))
+    result = cb.resolve(SID, mode, None, None, "circuit")
+    assert (result.source, result.url) == ("egg", cb.preset_url("circuit"))
 
 
 @pytest.mark.parametrize("egg_background", [None, "", "removed-motif"])
@@ -68,7 +68,7 @@ def test_resolve_auto_without_egg_motif_is_neutral(egg_background):
 
 
 def test_preset_url_changes_with_file_content():
-    assert cb.preset_url("blocks").startswith("/api/card-backgrounds/blocks?v=")
+    assert cb.preset_url("circuit").startswith("/api/card-backgrounds/circuit?v=")
 
 
 def test_manifest_entries_are_data_only(tmp_path):
@@ -92,11 +92,12 @@ def test_manifest_entries_are_data_only(tmp_path):
 
 
 def test_default_for_egg_is_an_exact_match():
-    assert cb.default_for_egg("Paper") == "blocks"
-    assert cb.default_for_egg("paper") == "blocks"
-    assert cb.default_for_egg("FiveM") == "city-night"
+    assert cb.default_for_egg("Static Website") == "circuit"
+    assert cb.default_for_egg("static website") == "circuit"
+    # Games get no bundled motif, they show the neutral default.
+    assert cb.default_for_egg("Paper") is None
     # No guessing from parts of the name.
-    assert cb.default_for_egg("My Paper Server") is None
+    assert cb.default_for_egg("My Static Website") is None
 
 
 def test_apply_egg_defaults_only_fills_undecided(db_session):
@@ -106,9 +107,9 @@ def test_apply_egg_defaults_only_fills_undecided(db_session):
     db_session.add(nest)
     db_session.flush()
     rows = {
-        "Rust": None,
-        "Palworld": "",  # admin chose no motif
-        "Terraria Vanilla": "meadow",  # admin chose another motif
+        "Static Website": None,
+        "Discord Bot Python": "",  # admin chose no motif
+        "Discord Bot Node.js": "epicwing",  # admin chose another motif
         "Unknown Game": None,
     }
     for name, value in rows.items():
@@ -117,9 +118,9 @@ def test_apply_egg_defaults_only_fills_undecided(db_session):
     assert cb.apply_egg_defaults(db_session) == 1
     found = {e.name: e.card_background for e in db_session.query(Egg)}
     assert found == {
-        "Rust": "wasteland",
-        "Palworld": "",
-        "Terraria Vanilla": "meadow",
+        "Static Website": "circuit",
+        "Discord Bot Python": "",
+        "Discord Bot Node.js": "epicwing",
         "Unknown Game": None,
     }
 
@@ -186,12 +187,12 @@ def test_existing_servers_resolve_to_neutral_default(client, world):  # noqa: F8
 
 def test_auto_follows_the_egg(client, world, db_session):  # noqa: F811
     server = db_session.get(Server, uuid.UUID(world.server_id))
-    db_session.get(Egg, server.egg_id).card_background = "jungle"
+    db_session.get(Egg, server.egg_id).card_background = "circuit"
     db_session.commit()
     body = client.get(world.url, headers=_admin(client, world)).json()
     assert (body["card_background_source"], body["card_background_url"]) == (
         "egg",
-        cb.preset_url("jungle"),
+        cb.preset_url("circuit"),
     )
 
 
@@ -199,14 +200,14 @@ def test_preset_mode_is_saved(client, world):  # noqa: F811
     headers = _admin(client, world)
     response = client.patch(
         world.url,
-        json={"card_background_mode": "preset", "card_background_key": "meadow"},
+        json={"card_background_mode": "preset", "card_background_key": "circuit"},
         headers=headers,
     )
     assert response.status_code == 200, response.text
-    assert response.json()["card_background_url"] == cb.preset_url("meadow")
+    assert response.json()["card_background_url"] == cb.preset_url("circuit")
     again = client.get(world.url, headers=headers).json()
     assert again["card_background_mode"] == "preset"
-    assert again["card_background_key"] == "meadow"
+    assert again["card_background_key"] == "circuit"
 
 
 @pytest.mark.parametrize(
@@ -313,10 +314,10 @@ def test_presets_are_listed_and_served(client, world):  # noqa: F811
     headers = _admin(client, world)
     presets = client.get("/api/card-backgrounds", headers=headers).json()
     keys = [p["key"] for p in presets]
-    assert "blocks" in keys
+    assert "circuit" in keys
     assert sum(p["is_default"] for p in presets) == 1
-    blocks = next(p for p in presets if p["key"] == "blocks")
-    image = client.get(blocks["url"], headers=headers)
+    circuit = next(p for p in presets if p["key"] == "circuit")
+    image = client.get(circuit["url"], headers=headers)
     assert image.status_code == 200
     assert image.headers["content-type"] == "image/webp"
     assert "max-age=31536000" in image.headers["cache-control"]
@@ -333,3 +334,22 @@ def test_egg_background_is_validated_and_saved(client, world, db_session):  # no
     assert good.json()["card_background"] == "circuit"
     none = client.patch(f"/api/eggs/{egg_id}", json={"card_background": ""}, headers=headers)
     assert none.json()["card_background"] == ""
+
+
+def test_removed_motif_reads_as_not_chosen(client, world, db_session):  # noqa: F811
+    # An egg or server that still points to a removed motif shows the neutral default,
+    # and sending the form back unchanged is not rejected.
+    server = db_session.get(Server, uuid.UUID(world.server_id))
+    db_session.get(Egg, server.egg_id).card_background = "removed-motif"
+    server.card_background_mode = "preset"
+    server.card_background_key = "removed-motif"
+    db_session.commit()
+    headers = _admin(client, world)
+    egg_id = str(server.egg_id)
+    egg = client.get(f"/api/eggs/{egg_id}", headers=headers).json()
+    assert egg["card_background"] is None
+    saved = client.patch(f"/api/eggs/{egg_id}", json={"description": "x"}, headers=headers)
+    assert saved.status_code == 200, saved.text
+    body = client.get(world.url, headers=headers).json()
+    assert body["card_background_key"] is None
+    assert body["card_background_source"] == "default"
