@@ -36,16 +36,80 @@ leaves the node. The token is single use and valid for one hour.
 
 1. Panel to agent: `{"type": "command", "id": "<hex>", "action": "<action>", "params": {...}}`
    with `action` one of `container.create`, `container.start`, `container.stop`,
-   `container.remove`. The agent validates `params` itself and never runs anything else.
+   `container.remove`, `proxy.apply`, `proxy.status` (see below). The agent validates `params` itself and never runs anything else.
 2. Agent to panel: `{"type": "result", "id": "<same id>", "ok": true, "data": {...}}`
    or `{"type": "result", "id": "...", "ok": false, "error": "<reason>", "code": "<CODE>"}`.
    `code` is optional and stable (`PORT_IN_USE`, `CONTAINER_MISSING`, `BACKUP_RUNNING`,
-   `NODE_BUSY`); the panel turns it into a short message for users and keeps `error` (the raw
+   `NODE_BUSY`, `NETWORK_MISSING`); the panel turns it into a short message for users and keeps `error` (the raw
    text) for the logs and for admins. The panel does not acknowledge results.
 
 - The panel accepts a result only from the node the command was sent to and waits at most
   90 seconds. A closed or replaced connection fails all open commands of that node.
 - Commands and heartbeats share the connection, so the agent must read while it waits.
+- Containers are only created, installed and started while the server network
+  `epicwing-servers` exists (Docker network with `enable_icc=false`). The agent tries to
+  create it when it is missing and otherwise fails with `NETWORK_MISSING`, so no server
+  ever runs in Docker's default bridge.
+
+## Web hosting (agent 0.4.0 and newer)
+
+The panel sends these actions only to agents that report `agent_version` 0.4.0 or newer.
+Web hosting is off unless the node's `policy.json` has a `web` section with
+`"enabled": true`. While it is off, `proxy.apply` and web servers fail and
+`proxy.status` answers `{"enabled": false}`.
+
+Each node runs one reverse proxy (Caddy) in the container `epicwing-proxy`. It publishes
+host ports 80 and 443 on the web `bind_ip`, gets certificates from Let's Encrypt via
+HTTP-01 or TLS-ALPN-01 and only for the domains the panel sent. Each web server gets its
+own internal network `ew-web-<name>` (a /29 from the web subnet, no route out), which
+only the server and the proxy join. Web servers stay in `epicwing-servers` for outgoing
+traffic and publish no ports.
+
+- `container.create` takes `"web": true` for a web server. `ports` must be empty then.
+  `container.remove` also removes the server's internal network.
+- `proxy.apply` with `{"domains": [{"domain", "server", "port"}, ...]}` is the complete
+  list of domains of this node. It replaces the previous list, so the panel sends it after
+  every change and after every reconnect. Sending the same list again changes nothing.
+  - `domain`: lowercase host name, IDN in punycode, no wildcard, no IP address, unique.
+  - `server`: the container name of the web server, `port`: the port it listens on.
+  - At most 2000 domains. Unknown fields are rejected.
+  - Result: `{"domains": <count>, "reloaded": <bool>}`. A running proxy loads the new
+    config through Caddy's admin API without dropping connections; it is only created
+    again when the web section of the policy changed (image, address, ports).
+- `proxy.status` with `{}` or `{"offset": <n>}` reports the proxy and one page of domains:
+  `{"enabled", "running", "current", "acme_ca", "image", "total", "offset", "next",
+  "domains": [{"domain", "server", "state", "not_after", "issuer", "staging", "error"}]}`.
+  - `state` is `active`, `expired` or `pending` (no certificate yet). `not_after` is
+    RFC 3339 in UTC. `error` is the last certificate error from the proxy log and only
+    set while the domain has no valid certificate.
+  - `current` is false when the running proxy does not match the policy yet; the next
+    `proxy.apply` fixes that.
+  - A page has at most 20 domains, so the result stays below the 16 KiB frame limit.
+    `next` is the offset of the next page or -1.
+
+`policy.json`, optional section (defaults shown, `bind_ip` falls back to the policy's
+`bind_ip` and must be a public address of the node):
+
+```json
+"web": {
+  "enabled": true,
+  "bind_ip": "203.0.113.10",
+  "http_port": 8080,
+  "https_port": 8443,
+  "subnet": "10.213.0.0/16",
+  "proxy_image": "caddy:2.10-alpine@sha256:<digest>",
+  "proxy_caps": ["NET_BIND_SERVICE"],
+  "acme_email": "ops@example.com",
+  "acme_ca": "production",
+  "data_dir": "/var/lib/epicwing/proxy"
+}
+```
+
+`http_port` and `https_port` are the ports inside the proxy container. `proxy_caps` may
+only contain `NET_BIND_SERVICE`; the official Caddy image needs it because its binary
+carries that file capability, an image without it can use `[]`. `acme_ca` is
+`production` or `staging`. A broken web section turns web hosting off and is logged,
+game servers keep working.
 
 ## Console and state
 

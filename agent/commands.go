@@ -80,7 +80,7 @@ func cmdRun(args []string) error {
 	_, _ = s.cpuPercent() // prime the CPU counters
 	log.Printf("epicwing-agent %s, node %s, panel %s", version, cfg.NodeID, cfg.Panel)
 	if err := ensureServerNetwork(ctx, runDocker); err != nil {
-		log.Printf("server network: %v (new servers use the default network)", err)
+		log.Printf("server network: %v (servers do not start until it exists)", err)
 	}
 
 	backoff := minBackoff

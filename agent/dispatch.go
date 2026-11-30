@@ -41,6 +41,7 @@ type policyFile struct {
 	ImageDigests  map[string]string   `json:"image_digests"`
 	BindIP        string              `json:"bind_ip"`
 	DataDir       string              `json:"data_dir"`
+	Web           *webPolicyFile      `json:"web"`
 }
 
 // loadContainerPolicy reads policy.json next to the config file.
@@ -85,7 +86,13 @@ func loadPolicyFile(file string) ContainerPolicy {
 		log.Printf("invalid data_dir in %s, creating containers is disabled", file)
 		return deny
 	}
+	// A broken web section only turns web hosting off, game servers keep working.
+	web, err := parseWebPolicy(p.Web, p.BindIP)
+	if err != nil {
+		log.Printf("invalid web section in %s (%v), web hosting is disabled", file, err)
+	}
 	return ContainerPolicy{
+		Web:           web,
 		AllowedImages: p.AllowedImages,
 		PortMin:       p.PortMin,
 		PortMax:       p.PortMax,
@@ -101,12 +108,14 @@ type commandDispatcher struct {
 	slots      chan struct{}
 	containers *containerManager
 	console    *consoleManager
+	proxy      *proxyManager
 }
 
 func newCommandDispatcher(policy ContainerPolicy) *commandDispatcher {
 	return &commandDispatcher{
 		slots:      make(chan struct{}, maxOpenCommands),
 		containers: newContainerManager(policy),
+		proxy:      newProxyManager(policy.Web),
 	}
 }
 
@@ -128,6 +137,9 @@ func (d *commandDispatcher) execute(ctx context.Context, action string, params j
 	}
 	if strings.HasPrefix(action, "transfer.") {
 		return d.executeTransfer(action, params)
+	}
+	if strings.HasPrefix(action, "proxy.") {
+		return d.executeProxy(ctx, action, params)
 	}
 	switch action {
 	case "container.create":
@@ -258,5 +270,30 @@ func readLoop(ctx context.Context, conn *websocket.Conn, d *commandDispatcher) e
 		case "command":
 			go d.run(ctx, conn, f)
 		}
+	}
+}
+
+// executeProxy handles proxy.apply (the complete set of domains of this node) and
+// proxy.status (certificate state, paged by offset).
+func (d *commandDispatcher) executeProxy(ctx context.Context, action string, params json.RawMessage) (map[string]any, error) {
+	switch action {
+	case "proxy.apply":
+		var cfg ProxyConfig
+		if err := decodeParams(params, &cfg); err != nil {
+			return nil, err
+		}
+		return d.proxy.Apply(ctx, cfg)
+	case "proxy.status":
+		var p struct {
+			Offset int `json:"offset"`
+		}
+		if len(params) > 0 && string(params) != "null" {
+			if err := decodeParams(params, &p); err != nil {
+				return nil, err
+			}
+		}
+		return d.proxy.Status(ctx, p.Offset)
+	default:
+		return nil, fmt.Errorf("unknown action %q", action)
 	}
 }

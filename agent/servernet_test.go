@@ -82,12 +82,52 @@ func TestContainersJoinServerNetwork(t *testing.T) {
 	}
 }
 
-func TestNoNetworkFlagWithoutServerNetwork(t *testing.T) {
+func TestNothingRunsWithoutServerNetwork(t *testing.T) {
 	m, calls := containerTestManager("true")
-	if _, err := m.Create(context.Background(), containerTestSpec()); err != nil {
-		t.Fatal(err)
+	m.network = ""
+	if _, err := m.Create(context.Background(), containerTestSpec()); errorCode(err) != codeNetworkMissing {
+		t.Fatalf("create: want NETWORK_MISSING, got %v", err)
 	}
-	if got := strings.Join((*calls)[0], " "); strings.Contains(got, "--network") {
-		t.Errorf("unexpected --network: %q", got)
+	if len(*calls) != 0 {
+		t.Fatalf("docker create must not run without the server network: %v", *calls)
+	}
+	if err := m.Start(context.Background(), "web-1"); errorCode(err) != codeNetworkMissing {
+		t.Fatalf("start: want NETWORK_MISSING, got %v", err)
+	}
+	for _, c := range *calls {
+		if c[0] == "start" {
+			t.Fatal("docker start must not run without the server network")
+		}
+	}
+	im, icalls, _ := dataTestManager()
+	im.network = ""
+	_, err := im.Install(context.Background(), InstallSpec{
+		Name: "srv-1", Image: "nginx:1.27", InstallerImage: "nginx:1.27",
+		InstallerEntrypoint: "bash", InstallScript: "exit 0",
+	})
+	if errorCode(err) != codeNetworkMissing || len(*icalls) != 0 {
+		t.Fatalf("install: want NETWORK_MISSING without docker calls, got %v %v", err, *icalls)
+	}
+}
+
+func TestServerNetworkIsCreatedOnDemand(t *testing.T) {
+	m, calls := containerTestManager("true")
+	m.network = ""
+	tries := 0
+	m.ensureNet = func(context.Context) (string, error) {
+		tries++
+		if tries == 1 {
+			return "", errors.New("docker not ready")
+		}
+		return serverNetworkName, nil
+	}
+	if _, err := m.Create(context.Background(), containerTestSpec()); errorCode(err) != codeNetworkMissing {
+		t.Fatalf("first try: want NETWORK_MISSING, got %v", err)
+	}
+	if _, err := m.Create(context.Background(), containerTestSpec()); err != nil {
+		t.Fatalf("second try: %v", err)
+	}
+	if got := strings.Join((*calls)[0], " "); !strings.Contains(got, "--network "+serverNetworkName) {
+		t.Errorf("create without network: %q", got)
 	}
 }

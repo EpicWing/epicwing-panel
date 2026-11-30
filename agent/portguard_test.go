@@ -16,6 +16,7 @@ const bindingsJSON = `{"27015/tcp":[{"HostIp":"203.0.113.154","HostPort":"27015"
 func startHarness(inspectPorts string, startErr error, busy map[string]bool) (*containerManager, *[]string) {
 	var calls []string
 	m := &containerManager{
+		network: serverNetworkName,
 		run: func(_ context.Context, args ...string) (string, error) {
 			calls = append(calls, strings.Join(args, " "))
 			if args[0] == "inspect" {

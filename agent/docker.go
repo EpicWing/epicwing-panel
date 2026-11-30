@@ -51,6 +51,9 @@ type ContainerSpec struct {
 	MemoryMB int               `json:"memory_mb"`
 	CPUs     float64           `json:"cpus"`
 	Data     bool              `json:"data"`
+	// Web marks a web server: no published ports, reachable only through the node's
+	// proxy over its own internal network.
+	Web bool `json:"web"`
 }
 
 type InstallSpec struct {
@@ -73,6 +76,7 @@ type ContainerPolicy struct {
 	ImageDigests  map[string]string
 	BindIP        string
 	DataDir       string
+	Web           WebPolicy
 }
 
 type dockerRunner func(ctx context.Context, args ...string) (string, error)
@@ -88,8 +92,10 @@ type containerManager struct {
 	stopWait    time.Duration
 	// portProbe is only set in tests; nil means probePort.
 	portProbe portProbe
-	// network is the Docker network for new containers, empty means the default one.
+	// network is the server network once it is known to exist.
 	network string
+	// ensureNet creates the server network when it is missing; nil means it cannot.
+	ensureNet func(ctx context.Context) (string, error)
 }
 
 func newContainerManager(policy ContainerPolicy) *containerManager {
@@ -100,6 +106,35 @@ func newContainerManager(policy ContainerPolicy) *containerManager {
 		uid:     os.Getuid(),
 		gid:     os.Getgid(),
 		network: currentServerNetwork(),
+		ensureNet: func(ctx context.Context) (string, error) {
+			if err := ensureServerNetwork(ctx, runDocker); err != nil {
+				return "", err
+			}
+			return currentServerNetwork(), nil
+		},
+	}
+}
+
+// serverNet returns the server network and tries to create it when it is missing.
+// Containers are never created or started without it, so nothing ends up in the
+// default bridge where containers can reach each other.
+func (m *containerManager) serverNet(ctx context.Context) (string, error) {
+	if m.network != "" {
+		return m.network, nil
+	}
+	if m.ensureNet != nil {
+		name, err := m.ensureNet(ctx)
+		if err == nil && name != "" {
+			m.network = name
+			return name, nil
+		}
+		if err != nil {
+			log.Printf("server network: %v", err)
+		}
+	}
+	return "", &agentError{
+		Code: codeNetworkMissing,
+		Msg:  "the server network " + serverNetworkName + " is missing, servers do not start without it",
 	}
 }
 
@@ -154,6 +189,9 @@ func (m *containerManager) validateInstall(spec InstallSpec) error {
 // server's data directory. The server container itself stays stopped.
 func (m *containerManager) Install(ctx context.Context, spec InstallSpec) (string, error) {
 	if err := m.validateInstall(spec); err != nil {
+		return "", err
+	}
+	if _, err := m.serverNet(ctx); err != nil {
 		return "", err
 	}
 	if err := m.mkdir(m.dataPath(spec.Name), 0o750); err != nil {
@@ -284,6 +322,14 @@ func (m *containerManager) validate(spec ContainerSpec) error {
 	if spec.Data && !validDataDir(m.policy.DataDir) {
 		return errors.New("the policy has no valid data_dir")
 	}
+	if spec.Web {
+		if !m.policy.Web.Enabled {
+			return errors.New("web hosting is not enabled on this node")
+		}
+		if len(spec.Ports) > 0 {
+			return errors.New("web servers must not publish ports, they are reached through the proxy")
+		}
+	}
 	return nil
 }
 
@@ -337,12 +383,48 @@ func (m *containerManager) Create(ctx context.Context, spec ContainerSpec) (stri
 	if err := m.validate(spec); err != nil {
 		return "", err
 	}
+	if _, err := m.serverNet(ctx); err != nil {
+		return "", err
+	}
 	if spec.Data {
 		if err := m.mkdir(m.dataPath(spec.Name), 0o750); err != nil {
 			return "", fmt.Errorf("creating the data directory: %w", err)
 		}
 	}
+	if spec.Web {
+		return m.createWeb(ctx, spec)
+	}
 	return m.run(ctx, m.createArgs(spec)...)
+}
+
+// createWeb creates a web server in the server network (for outgoing traffic) and in
+// its own internal network, which only the proxy joins. Whatever this call created is
+// removed again when a later step fails.
+func (m *containerManager) createWeb(ctx context.Context, spec ContainerSpec) (string, error) {
+	network, created, err := m.ensureWebNetwork(ctx, spec.Name)
+	if err != nil {
+		return "", err
+	}
+	undoNetwork := func() {
+		if created {
+			_, _ = m.run(ctx, "network", "rm", network)
+		}
+	}
+	id, err := m.run(ctx, m.createArgs(spec)...)
+	if err != nil {
+		undoNetwork()
+		return "", err
+	}
+	if _, err := m.run(ctx, "network", "connect", network, spec.Name); err != nil {
+		_, _ = m.run(ctx, "rm", "-f", spec.Name)
+		undoNetwork()
+		return "", fmt.Errorf("connecting %s to %s: %w", spec.Name, network, err)
+	}
+	// The server itself is fine without the proxy, the next proxy.apply connects it.
+	if err := m.connectProxy(ctx, network); err != nil {
+		log.Printf("web server %s: connecting the proxy: %v", spec.Name, err)
+	}
+	return id, nil
 }
 
 func (m *containerManager) requireManaged(ctx context.Context, name string) error {
@@ -399,6 +481,9 @@ func (m *containerManager) ManagedNames(ctx context.Context) ([]string, error) {
 func (m *containerManager) Start(ctx context.Context, name string) error {
 	if err := m.requireManaged(ctx, name); err != nil {
 		return classifyDockerError(err)
+	}
+	if _, err := m.serverNet(ctx); err != nil {
+		return err
 	}
 	// Check the host ports first: a busy port is common while a server is moved from
 	// another panel, and docker's own error text is not something users should see.
@@ -497,10 +582,26 @@ func (m *containerManager) Kill(ctx context.Context, name string) error {
 	return err
 }
 
+// Remove deletes the container and, for a web server, its internal network. The
+// network is also cleaned up when the container is already gone.
 func (m *containerManager) Remove(ctx context.Context, name string) error {
 	if err := m.requireManaged(ctx, name); err != nil {
+		if errorCode(classifyDockerError(err)) == codeContainerMissing {
+			m.cleanupWebNetwork(ctx, name)
+		}
 		return err
 	}
-	_, err := m.run(ctx, "rm", "-f", name)
-	return err
+	if _, err := m.run(ctx, "rm", "-f", name); err != nil {
+		return err
+	}
+	m.cleanupWebNetwork(ctx, name)
+	return nil
+}
+
+// cleanupWebNetwork only logs a failure: the container is gone either way, and a left
+// over network is harmless until the next try.
+func (m *containerManager) cleanupWebNetwork(ctx context.Context, name string) {
+	if err := m.removeWebNetwork(ctx, name); err != nil {
+		log.Printf("web server %s: %v", name, err)
+	}
 }

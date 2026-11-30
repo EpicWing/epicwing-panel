@@ -19,6 +19,7 @@ const (
 	codeContainerMissing = "CONTAINER_MISSING"
 	codeBackupRunning    = "BACKUP_RUNNING"
 	codeBusy             = "NODE_BUSY"
+	codeNetworkMissing   = "NETWORK_MISSING"
 )
 
 // agentError is an error with a stable code for the panel.

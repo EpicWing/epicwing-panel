@@ -21,6 +21,9 @@ func containerTestManager(labelValue string) (*containerManager, *[][]string) {
 		}
 		return "abc123", nil
 	}
+	// Tests never reach the real docker: the server network counts as present.
+	m.network = serverNetworkName
+	m.ensureNet = nil
 	return m, calls
 }
 
@@ -119,10 +122,11 @@ func TestContainerActionsManaged(t *testing.T) {
 	if err := m.Remove(context.Background(), "web-1"); err != nil {
 		t.Fatal(err)
 	}
-	// Start: label check, port check, start. Stop: label check, stop. Remove: label check, rm.
-	// (the exact count is not the point, but an unexpected extra call should be noticed)
-	if len(*calls) != 7 {
-		t.Fatalf("expected 7 docker calls, got %d", len(*calls))
+	// Start: label check, port check, start. Stop: label check, stop. Remove: label check,
+	// rm, web network check. (the exact count is not the point, but an unexpected extra
+	// call should be noticed)
+	if len(*calls) != 8 {
+		t.Fatalf("expected 8 docker calls, got %d", len(*calls))
 	}
 }
 
