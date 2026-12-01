@@ -12,6 +12,7 @@ import ActivityPanel from "../components/ActivityPanel.vue";
 import FilesPanel from "../components/FilesPanel.vue";
 import BackupsPanel from "../components/BackupsPanel.vue";
 import DatabasesPanel from "../components/DatabasesPanel.vue";
+import DomainsPanel from "../components/DomainsPanel.vue";
 import SchedulesPanel from "../components/SchedulesPanel.vue";
 import DdosPanel from "../components/DdosPanel.vue";
 import BackupLimitField from "../components/BackupLimitField.vue";
@@ -72,7 +73,7 @@ let previousNetwork: { rx: number; tx: number; at: number } | null = null;
 
 const groups = [
   { title: "Overview", items: [["home", "Home"], ["activity", "Timeline"]] },
-  { title: "Manage", items: [["files", "Files"], ["startup", "Launch"], ["networking", "Ports"], ["ddos", "DDoS"], ["schedules", "Automations"]] },
+  { title: "Manage", items: [["files", "Files"], ["startup", "Launch"], ["networking", "Ports"], ["domains", "Domains"], ["ddos", "DDoS"], ["schedules", "Automations"]] },
   { title: "Data", items: [["databases", "Databases"], ["backups", "Backups"]] },
   { title: "Admin", items: [["users", "Access"], ["transfer", "Transfer"], ["settings", "Settings"]] },
 ] as const;
@@ -82,6 +83,7 @@ const TAB_PERMISSION: Record<string, string> = {
   files: "files.read",
   startup: "startup.view",
   networking: "allocations.view",
+  domains: "domains.manage",
   schedules: "schedules.view",
   databases: "databases.view",
   backups: "backups.view",
@@ -112,6 +114,7 @@ const NAV_ICONS: Record<string, string> = {
   networking: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M2 12h20 M12 2a15 15 0 0 1 0 20 M12 2a15 15 0 0 0 0 20",
   schedules: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 6v6l4 2",
   ddos: "M12 3l8 3v6c0 5-3.4 8.4-8 9-4.6-.6-8-4-8-9V6l8-3z M9 12l2 2 4-4",
+  domains: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7 M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
   databases: "M3 6c0-1.7 4-3 9-3s9 1.3 9 3-4 3-9 3-9-1.3-9-3z M21 12c0 1.7-4 3-9 3s-9-1.3-9-3 M3 6v12c0 1.7 4 3 9 3s9-1.3 9-3V6",
   backups: "M21 8v13H3V8 M1 3h22v5H1z M10 12h4",
   users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75",
@@ -817,6 +820,7 @@ onMounted(async () => {
         <div v-else :key="active" class="tab-in">
           <FilesPanel v-if="active === 'files'" :server-id="server.id" :status="server.status" />
           <DatabasesPanel v-else-if="active === 'databases'" :server-id="server.id" :permissions="permissions" />
+          <DomainsPanel v-else-if="active === 'domains'" :server-id="server.id" :permissions="permissions" />
 
           <BackupsPanel v-else-if="active === 'backups'" :server-id="server.id" :status="server.status" :permissions="permissions" />
 

@@ -11,8 +11,10 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import { ApiError, api } from "../api/client";
+import { auth } from "../stores/auth";
 import AppLayout from "../components/AppLayout.vue";
 import AllocationsPanel from "../components/AllocationsPanel.vue";
+import NodeWebPanel from "../components/NodeWebPanel.vue";
 import UsageChart from "../components/UsageChart.vue";
 
 interface NodeDetail {
@@ -44,8 +46,13 @@ interface Enrollment {
   expires_at: string;
 }
 
-type Tab = "overview" | "allocations" | "settings" | "configuration" | "danger";
-const tabs: Tab[] = ["overview", "allocations", "settings", "configuration", "danger"];
+type Tab = "overview" | "allocations" | "settings" | "web" | "configuration" | "danger";
+// Web hosting settings are for administrators only.
+const tabs = computed<Tab[]>(() =>
+  auth.state.user?.is_admin
+    ? ["overview", "allocations", "settings", "web", "configuration", "danger"]
+    : ["overview", "allocations", "settings", "configuration", "danger"],
+);
 
 const { t, te } = useI18n();
 const route = useRoute();
@@ -448,6 +455,8 @@ onUnmounted(() => window.clearInterval(timer));
           </button>
         </div>
       </form>
+
+      <NodeWebPanel v-else-if="tab === 'web'" :node-id="nodeId" :connected="node.connected" />
 
       <section v-else-if="tab === 'configuration'" class="space-y-6">
         <div class="grid gap-4 rounded-lg border border-ink-700 bg-ink-900 p-5">

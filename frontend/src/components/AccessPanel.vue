@@ -32,7 +32,7 @@ type Dialog = { kind: "add" } | { kind: "edit"; member: Member } | { kind: "remo
 const props = defineProps<{ serverId: string; permissions: string[] }>();
 const { t, te } = useI18n();
 
-const ORDER = ["console", "power", "files", "startup", "settings", "backups", "databases", "allocations", "schedules", "access"];
+const ORDER = ["console", "power", "files", "startup", "settings", "backups", "databases", "allocations", "domains", "schedules", "access"];
 
 // Simple line icons (24x24), so no extra library is needed.
 const ICONS: Record<string, string> = {
@@ -44,6 +44,7 @@ const ICONS: Record<string, string> = {
   backups: "M21 8v13H3V8 M1 3h22v5H1z M10 12h4",
   databases: "M3 6c0-1.7 4-3 9-3s9 1.3 9 3-4 3-9 3-9-1.3-9-3z M21 12c0 1.7-4 3-9 3s-9-1.3-9-3 M3 6v12c0 1.7 4 3 9 3s9-1.3 9-3V6",
   allocations: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M2 12h20 M12 2a15 15 0 0 1 0 20 M12 2a15 15 0 0 0 0 20",
+  domains: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7 M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
   schedules: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 6v6l4 2",
   access: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
 };
