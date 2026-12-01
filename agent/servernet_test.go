@@ -68,7 +68,7 @@ func TestContainersJoinServerNetwork(t *testing.T) {
 	if _, err := m.Create(context.Background(), containerTestSpec()); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join((*calls)[0], " "); !strings.Contains(got, "--network "+serverNetworkName) {
+	if got := strings.Join(createCall(calls), " "); !strings.Contains(got, "--network "+serverNetworkName) {
 		t.Errorf("create without network: %q", got)
 	}
 	im, _, _ := dataTestManager()
@@ -127,7 +127,7 @@ func TestServerNetworkIsCreatedOnDemand(t *testing.T) {
 	if _, err := m.Create(context.Background(), containerTestSpec()); err != nil {
 		t.Fatalf("second try: %v", err)
 	}
-	if got := strings.Join((*calls)[0], " "); !strings.Contains(got, "--network "+serverNetworkName) {
+	if got := strings.Join(createCall(calls), " "); !strings.Contains(got, "--network "+serverNetworkName) {
 		t.Errorf("create without network: %q", got)
 	}
 }

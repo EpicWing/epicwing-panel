@@ -195,7 +195,10 @@ func (p *proxyManager) createArgs() []string {
 		w.ProxyImage,
 		"caddy", "run", "--config", proxyConfigFile,
 	)
-	sum := sha256.Sum256([]byte(strings.Join(args, "\x00")))
+	// The ACME account goes into the hash as well. Caddy keeps its certificate cache
+	// across a reload, so a new CA only takes effect in a new container.
+	hashed := append(append([]string{}, args...), "acme_ca="+w.acmeDirectory(), "acme_email="+w.ACMEEmail)
+	sum := sha256.Sum256([]byte(strings.Join(hashed, "\x00")))
 	hash := hex.EncodeToString(sum[:8])
 	// The label goes in front of the image, everything after it is the command.
 	return append(args[:3:3], append([]string{"--label", proxySpecLabel + "=" + hash}, args[3:]...)...)

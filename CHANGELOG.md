@@ -13,6 +13,7 @@
 - Certificates that run out in less than 14 days raise a notification
 - New bundled egg "Website with HTTPS": serves the files in the www folder of the server through the web proxy. Eggs can mark themselves as web eggs with a `web` section in their config, which survives export and import
 - The agent refuses to create or start a server when the server network is missing, so nothing ends up in Docker's default bridge
+- Creating a server pulls a missing image first with its own long timeout. Before, `docker create` pulled it under the 60 second limit and large images (over 1 GB) failed on nodes that did not have them yet
 - The node installer writes a web section into policy.json. It checks that ports 80 and 443 are free and leaves web hosting off when they are not. `install.sh update node` adds the section to an existing policy.json without touching other settings
 
 ### Update

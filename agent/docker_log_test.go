@@ -11,7 +11,7 @@ func TestContainersGetBoundedLogs(t *testing.T) {
 	if _, err := m.Create(context.Background(), containerTestSpec()); err != nil {
 		t.Fatal(err)
 	}
-	joined := strings.Join((*calls)[0], " ")
+	joined := strings.Join(createCall(calls), " ")
 	for _, want := range []string{"--log-opt max-size=10m", "--log-opt max-file=3"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in %q", want, joined)

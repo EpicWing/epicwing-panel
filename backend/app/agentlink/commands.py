@@ -28,10 +28,12 @@ class CommandBroker:
         node_id: uuid.UUID,
         action: str,
         params: dict[str, Any],
-        timeout: float = protocol.COMMAND_TIMEOUT_SECONDS,
+        timeout: float | None = None,
     ) -> protocol.CommandResult:
         if action not in protocol.COMMAND_ACTIONS:
             raise ValueError(f"unknown action: {action}")
+        if timeout is None:
+            timeout = protocol.command_timeout(action)
         websocket = self._agents.connection(node_id)
         if websocket is None:
             raise AgentOffline

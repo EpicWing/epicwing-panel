@@ -21,7 +21,7 @@ func TestCreateArgsUseBindIP(t *testing.T) {
 	if _, err := m.Create(context.Background(), containerTestSpec()); err != nil {
 		t.Fatal(err)
 	}
-	joined := strings.Join((*calls)[0], " ")
+	joined := strings.Join(createCall(calls), " ")
 	if !strings.Contains(joined, "-p 10.1.2.3:25001:80/tcp") {
 		t.Fatalf("missing bind address in %q", joined)
 	}

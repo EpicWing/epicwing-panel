@@ -14,7 +14,7 @@ func TestImageCapsAddedToCreateArgs(t *testing.T) {
 	if _, err := m.Create(context.Background(), containerTestSpec()); err != nil {
 		t.Fatal(err)
 	}
-	joined := strings.Join((*calls)[0], " ")
+	joined := strings.Join(createCall(calls), " ")
 	for _, want := range []string{"--cap-drop ALL", "--cap-add CHOWN", "--cap-add SETUID"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in %q", want, joined)
@@ -30,7 +30,7 @@ func TestNoCapsWithoutPolicyEntry(t *testing.T) {
 	if _, err := m.Create(context.Background(), containerTestSpec()); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(strings.Join((*calls)[0], " "), "--cap-add") {
+	if strings.Contains(strings.Join(createCall(calls), " "), "--cap-add") {
 		t.Fatal("no capability may be added without a policy entry")
 	}
 }

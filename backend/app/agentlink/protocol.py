@@ -18,6 +18,18 @@ IDLE_TIMEOUT_SECONDS = 30
 COMMAND_TIMEOUT_SECONDS = 90
 # The agent installs for up to 30 minutes (agent/docker.go), the panel waits longer.
 INSTALL_COMMAND_TIMEOUT_SECONDS = 32 * 60
+# container.create may have to pull the image first (the agent allows 30 minutes for
+# that), so it gets the long timeout as well.
+ACTION_TIMEOUTS = {
+    "container.create": INSTALL_COMMAND_TIMEOUT_SECONDS,
+    "container.install": INSTALL_COMMAND_TIMEOUT_SECONDS,
+}
+
+
+def command_timeout(action: str) -> float:
+    return ACTION_TIMEOUTS.get(action, COMMAND_TIMEOUT_SECONDS)
+
+
 COMMAND_ACTIONS = (
     "container.create",
     "container.install",

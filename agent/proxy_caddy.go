@@ -35,6 +35,9 @@ func buildCaddyConfig(w WebPolicy, routes []ProxyRoute) ([]byte, error) {
 		servers["epicwing"] = map[string]any{
 			"listen": []string{":" + strconv.Itoa(w.HTTPSPort)},
 			"routes": caddyRoutes,
+			// Only HTTP/1.1 and HTTP/2 over TCP. The node publishes 443/tcp only, so
+			// HTTP/3 (UDP) would only make browsers try and fall back.
+			"protocols": []string{"h1", "h2"},
 		}
 		issuer := map[string]any{"module": "acme", "ca": w.acmeDirectory()}
 		if w.ACMEEmail != "" {

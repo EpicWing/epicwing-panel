@@ -20,6 +20,9 @@ const (
 	managedLabel   = "epicwing.managed"
 	dockerTimeout  = 60 * time.Second
 	installTimeout = 30 * time.Minute
+	// pullTimeout is for pulling a missing image before docker create. Images of game
+	// servers are often more than a gigabyte, far beyond dockerTimeout.
+	pullTimeout    = 30 * time.Minute
 	stopGraceSecs  = 30
 	containerHome  = "/home/container"
 	installerRoot  = "/mnt/server"
@@ -96,6 +99,8 @@ type containerManager struct {
 	network string
 	// ensureNet creates the server network when it is missing; nil means it cannot.
 	ensureNet func(ctx context.Context) (string, error)
+	// pull runs docker pull with pullTimeout; nil means run (tests).
+	pull dockerRunner
 }
 
 func newContainerManager(policy ContainerPolicy) *containerManager {
@@ -106,6 +111,9 @@ func newContainerManager(policy ContainerPolicy) *containerManager {
 		uid:     os.Getuid(),
 		gid:     os.Getgid(),
 		network: currentServerNetwork(),
+		pull: func(ctx context.Context, args ...string) (string, error) {
+			return runDockerTimeout(ctx, pullTimeout, args...)
+		},
 		ensureNet: func(ctx context.Context) (string, error) {
 			if err := ensureServerNetwork(ctx, runDocker); err != nil {
 				return "", err
@@ -391,10 +399,32 @@ func (m *containerManager) Create(ctx context.Context, spec ContainerSpec) (stri
 			return "", fmt.Errorf("creating the data directory: %w", err)
 		}
 	}
+	// Pull first, so docker create never pulls on its own under the short timeout.
+	// For a web server this also happens before its network exists.
+	if err := m.ensureImage(ctx, m.pinned(spec.Image)); err != nil {
+		return "", err
+	}
 	if spec.Web {
 		return m.createWeb(ctx, spec)
 	}
 	return m.run(ctx, m.createArgs(spec)...)
+}
+
+// ensureImage pulls the image (by digest when it is pinned) if it is not on the node
+// yet. The pull gets its own long timeout.
+func (m *containerManager) ensureImage(ctx context.Context, ref string) error {
+	if _, err := m.run(ctx, "image", "inspect", "--format", "{{.Id}}", ref); err == nil {
+		return nil
+	}
+	pull := m.pull
+	if pull == nil {
+		pull = m.run
+	}
+	log.Printf("image %s is not on this node, pulling it", ref)
+	if _, err := pull(ctx, "pull", "--quiet", ref); err != nil {
+		return fmt.Errorf("pulling image %s: %w", ref, err)
+	}
+	return nil
 }
 
 // createWeb creates a web server in the server network (for outgoing traffic) and in
@@ -405,9 +435,14 @@ func (m *containerManager) createWeb(ctx context.Context, spec ContainerSpec) (s
 	if err != nil {
 		return "", err
 	}
+	// The proxy may have joined the new network in the meantime (its watch loop
+	// connects every web network), so removeWebNetwork disconnects it first.
 	undoNetwork := func() {
-		if created {
-			_, _ = m.run(ctx, "network", "rm", network)
+		if !created {
+			return
+		}
+		if err := m.removeWebNetwork(ctx, spec.Name); err != nil {
+			log.Printf("web server %s: rolling back: %v", spec.Name, err)
 		}
 	}
 	id, err := m.run(ctx, m.createArgs(spec)...)

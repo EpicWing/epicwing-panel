@@ -44,7 +44,11 @@ leaves the node. The token is single use and valid for one hour.
    text) for the logs and for admins. The panel does not acknowledge results.
 
 - The panel accepts a result only from the node the command was sent to and waits at most
-  90 seconds. A closed or replaced connection fails all open commands of that node.
+  90 seconds, 32 minutes for `container.create` and `container.install`. A closed or
+  replaced connection fails all open commands of that node.
+- `container.create` checks first whether the image (by digest when it is pinned in
+  `image_digests`) is on the node and pulls it when it is not, with a timeout of 30 minutes.
+  `docker create` itself never pulls under its short timeout.
 - Commands and heartbeats share the connection, so the agent must read while it waits.
 - Containers are only created, installed and started while the server network
   `epicwing-servers` exists (Docker network with `enable_icc=false`). The agent tries to

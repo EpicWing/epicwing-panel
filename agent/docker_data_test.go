@@ -27,7 +27,7 @@ func TestUnlimitedResourcesOmitDockerLimits(t *testing.T) {
 	if _, err := m.Create(context.Background(), spec); err != nil {
 		t.Fatal(err)
 	}
-	joined := strings.Join((*calls)[0], " ")
+	joined := strings.Join(createCall(calls), " ")
 	for _, flag := range []string{"--memory", "--memory-swap", "--cpus"} {
 		if strings.Contains(joined, flag) {
 			t.Errorf("%s must be left out for unlimited: %q", flag, joined)
@@ -67,7 +67,7 @@ func TestDataMount(t *testing.T) {
 	if _, err := m.Create(context.Background(), spec); err != nil {
 		t.Fatal(err)
 	}
-	joined := strings.Join((*calls)[0], " ")
+	joined := strings.Join(createCall(calls), " ")
 	for _, want := range []string{
 		"--user 993:983",
 		"--mount type=bind,src=/srv/data/srv-1,dst=/home/container",

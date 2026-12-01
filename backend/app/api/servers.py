@@ -520,10 +520,12 @@ async def _send(
     server: Server,
     action: str,
     params: dict[str, Any] | None = None,
-    timeout: float = protocol.COMMAND_TIMEOUT_SECONDS,
+    timeout: float | None = None,
 ) -> protocol.CommandResult:
     if params is None:
         params = {"name": lifecycle.container_name(server.id)}
+    if timeout is None:
+        timeout = protocol.command_timeout(action)
     try:
         return await broker.send(server.node_id, action, params, timeout)
     except AgentOffline:
@@ -538,7 +540,7 @@ async def _agent(
     server: Server,
     action: str,
     params: dict[str, Any] | None = None,
-    timeout: float = protocol.COMMAND_TIMEOUT_SECONDS,
+    timeout: float | None = None,
 ) -> None:
     result = await _send(server, action, params, timeout)
     if not result.ok:

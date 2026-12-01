@@ -13,7 +13,7 @@ func TestLimitedMemorySetsMatchingSwapLimit(t *testing.T) {
 	if _, err := m.Create(context.Background(), spec); err != nil {
 		t.Fatal(err)
 	}
-	joined := strings.Join((*calls)[0], " ")
+	joined := strings.Join(createCall(calls), " ")
 	for _, want := range []string{"--memory 2048m", "--memory-swap 2048m"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in %q", want, joined)

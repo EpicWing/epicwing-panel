@@ -70,7 +70,7 @@ func TestContainerCreateArgs(t *testing.T) {
 	if _, err := m.Create(context.Background(), containerTestSpec()); err != nil {
 		t.Fatal(err)
 	}
-	joined := strings.Join((*calls)[0], " ")
+	joined := strings.Join(createCall(calls), " ")
 	for _, want := range []string{
 		"--label epicwing.managed=true",
 		"--cap-drop ALL",
@@ -138,4 +138,15 @@ func TestContainerInvalidNameNeverReachesDocker(t *testing.T) {
 	if len(*calls) != 0 {
 		t.Fatal("docker must not be called")
 	}
+}
+
+// createCall returns the docker create call. Create checks the image first, so the
+// create is not always the first call.
+func createCall(calls *[][]string) []string {
+	for _, c := range *calls {
+		if len(c) > 0 && c[0] == "create" {
+			return c
+		}
+	}
+	return nil
 }

@@ -21,6 +21,9 @@ type fakeWebDocker struct {
 	}
 	startErr   error
 	connectErr error
+	// createErr fails docker create of a server; onCreate runs just before that.
+	createErr error
+	onCreate  func()
 }
 
 func newFakeWebDocker() *fakeWebDocker {
@@ -112,6 +115,12 @@ func (f *fakeWebDocker) run(_ context.Context, args ...string) (string, error) {
 			f.members[n] = append(f.members[n], proxyContainerName)
 			return "proxyid", nil
 		}
+		if f.onCreate != nil {
+			f.onCreate()
+		}
+		if f.createErr != nil {
+			return "", f.createErr
+		}
 		name := flagValue(args, "--name")
 		n := flagValue(args, "--network")
 		f.members[n] = append(f.members[n], name)
@@ -126,9 +135,9 @@ func (f *fakeWebDocker) run(_ context.Context, args ...string) (string, error) {
 		if last == proxyContainerName {
 			f.proxy.exists = false
 			f.proxy.running = false
-			for n, list := range f.members {
-				f.members[n] = without(list, proxyContainerName)
-			}
+		}
+		for n, list := range f.members {
+			f.members[n] = without(list, last)
 		}
 		return "", nil
 	case "exec":
@@ -195,6 +204,10 @@ func (f *fakeWebDocker) network(args []string) (string, error) {
 		f.members[args[2]] = without(f.members[args[2]], last)
 		return "", nil
 	case "rm":
+		// Like docker: a network with containers in it cannot be removed.
+		if len(f.members[last]) > 0 {
+			return "", errors.New("error while removing network: network " + last + " has active endpoints")
+		}
 		delete(f.networks, last)
 		delete(f.subnets, last)
 		delete(f.members, last)
