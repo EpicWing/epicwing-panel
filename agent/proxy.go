@@ -16,9 +16,14 @@ import (
 	"time"
 )
 
-const (
+// The proxy's container and network names. They are variables only so the Docker
+// integration test can run next to a real proxy under its own names.
+var (
 	proxyContainerName = "epicwing-proxy"
 	proxyNetworkName   = "epicwing-proxy"
+)
+
+const (
 	// proxyLabel marks the proxy container and its network. It is deliberately not
 	// managedLabel, so the proxy never shows up as a server.
 	proxyLabel = "epicwing.proxy"
