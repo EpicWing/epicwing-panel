@@ -42,10 +42,18 @@ from app.services import (
     secretvars,
     server_databases,
     transfer,
+    web_sync,
 )
 from app.services import rules as rule_engine
 from app.services import startup as startup_service
 from app.services.agent_errors import AgentFailure
+from app.services.web import (
+    domain_count,
+    egg_web_config,
+    is_web_server,
+    node_settings,
+    web_ready,
+)
 
 router = APIRouter(prefix="/servers", tags=["servers"])
 
@@ -269,6 +277,8 @@ def create_server(
     egg = db.get(Egg, body.egg_id)
     if egg is None:
         raise _not_found("Egg not found.")
+    if egg_web_config(egg) is not None and not web_ready(node_settings(db, node.id)):
+        raise _conflict("This egg is for web servers, but web hosting is off on this node.")
     egg_variables = list(db.scalars(select(EggVariable).where(EggVariable.egg_id == egg.id)))
     _check_values(egg_variables, body.variables, fill_defaults=True)
     node_limits.check_fits(db, node, body.memory_mb, body.disk_mb)
@@ -449,6 +459,7 @@ async def delete_server(
     if server.status not in DELETABLE:
         raise _conflict("Stop the server before deleting it.")
     name = server.name
+    had_domains = domain_count(db, server.id) > 0
     if server.status != "new":
         await _remove_container(server, skip_offline=True)
     await server_databases.drop_all(db, server.id)
@@ -460,6 +471,9 @@ async def delete_server(
     db.delete(server)
     db.commit()
     db.expire_all()
+    if had_domains:
+        # The domains went with the server (ON DELETE CASCADE).
+        web_sync.mark_dirty(server.node_id)
     audit.record(
         db,
         "server.delete",
@@ -585,7 +599,11 @@ async def install_server(
     # Only for the container spec. The returned output keeps the secrets hidden.
     plain_variables = _outs(db, [server], reveal_secrets=True)[0].variables
     spec = lifecycle.build_spec(
-        server, out.allocations, plain_variables, node.ram_total_mb if node else None
+        server,
+        out.allocations,
+        plain_variables,
+        node.ram_total_mb if node else None,
+        web=is_web_server(db, server),
     )
     reinstall = server.status != "new"
 
@@ -669,7 +687,11 @@ async def _recreate_container(db: Session, server: Server) -> None:
     out = _outs(db, [server], reveal_secrets=True)[0]
     node = db.get(Node, server.node_id)
     spec = lifecycle.build_spec(
-        server, out.allocations, out.variables, node.ram_total_mb if node else None
+        server,
+        out.allocations,
+        out.variables,
+        node.ram_total_mb if node else None,
+        web=is_web_server(db, server),
     )
     await _remove_container(server)
     await _agent(server, "container.create", spec)
@@ -1211,7 +1233,11 @@ def _spec_for(db: Session, server: Server) -> dict[str, Any]:
     out = _outs(db, [server], reveal_secrets=True)[0]
     node = db.get(Node, server.node_id)
     return lifecycle.build_spec(
-        server, out.allocations, out.variables, node.ram_total_mb if node else None
+        server,
+        out.allocations,
+        out.variables,
+        node.ram_total_mb if node else None,
+        web=is_web_server(db, server),
     )
 
 

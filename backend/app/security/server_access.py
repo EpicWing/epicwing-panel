@@ -49,6 +49,7 @@ class ServerPermission(StrEnum):
     DATABASES_MANAGE = "databases.manage"
     ALLOCATIONS_VIEW = "allocations.view"
     ALLOCATIONS_MANAGE = "allocations.manage"
+    DOMAINS_MANAGE = "domains.manage"
     SCHEDULES_VIEW = "schedules.view"
     SCHEDULES_MANAGE = "schedules.manage"
     ACCESS_VIEW = "access.view"

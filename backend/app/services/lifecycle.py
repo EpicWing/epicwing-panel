@@ -20,9 +20,13 @@ def build_spec(
     allocations: list[Any],
     variables: dict[str, str],
     host_memory_mb: int | None,
+    web: bool = False,
 ) -> dict[str, Any]:
     """allocations: the primary one first. The start command stays unreplaced in STARTUP,
-    the Yolks images fill in the placeholders in the container themselves."""
+    the Yolks images fill in the placeholders in the container themselves.
+
+    A web server (web=True) publishes no port. SERVER_PORT still tells it where to
+    listen inside the container, the node's proxy connects to it there."""
     env = {k: v for k, v in variables.items() if k not in RESERVED}
     if server.startup:
         env["STARTUP"] = server.startup
@@ -37,15 +41,18 @@ def build_spec(
         for a in allocations
         for proto in ("tcp", "udp")
     ]
-    return {
+    spec: dict[str, Any] = {
         "name": container_name(server.id),
         "image": server.image,
-        "ports": ports,
+        "ports": [] if web else ports,
         "env": env,
         "memory_mb": server.memory_mb,
         "cpus": server.cpus,
         "data": True,
     }
+    if web:
+        spec["web"] = True
+    return spec
 
 
 def build_install_spec(
@@ -61,6 +68,7 @@ def build_install_spec(
     spec = build_spec(server, allocations, variables, host_memory_mb)
     spec.pop("ports", None)
     spec.pop("data", None)
+    spec.pop("web", None)
     spec["install_script"] = install_script.replace("\r\n", "\n").replace("\r", "\n")
     spec["installer_image"] = installer_image
     spec["installer_entrypoint"] = installer_entrypoint

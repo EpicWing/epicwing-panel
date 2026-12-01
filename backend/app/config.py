@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     epicwing_public_url: str = ""
     # Additional allowed origins, comma-separated (optional)
     epicwing_allowed_origins: str = ""
+    # Web hosting: how many domains one server may have.
+    epicwing_web_domains_per_server: int = Field(default=5, ge=0, le=100)
 
     @property
     def public_origin(self) -> str:

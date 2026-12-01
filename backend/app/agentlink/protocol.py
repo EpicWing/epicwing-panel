@@ -45,6 +45,8 @@ COMMAND_ACTIONS = (
     "backup.copy",
     "backup.upload",
     "backup.fetch",
+    "proxy.apply",
+    "proxy.status",
 )
 
 WS_GOING_AWAY = 1001

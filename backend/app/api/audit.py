@@ -27,13 +27,14 @@ HIDDEN_ACTIONS = ("server.console_open",)
 EXPORT_LIMIT = 10_000
 CSV_HEADER = ["time", "user", "action", "ip", "details"]
 
-Group = Literal["power", "files", "backups", "ports", "server"]
+Group = Literal["power", "files", "backups", "ports", "domains", "server"]
 # An entry with a dot at the end is a prefix, all others are exact actions.
 GROUPS: dict[str, tuple[str, ...]] = {
     "power": ("server.power",),
     "files": ("server.file.",),
     "backups": ("server.backup.",),
     "ports": ("server.allocation.",),
+    "domains": ("server.domain.",),
     "server": ("server.create", "server.update", "server.install", "server.delete"),
 }
 

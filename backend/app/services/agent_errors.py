@@ -26,6 +26,10 @@ MESSAGES = {
     ),
     "BACKUP_RUNNING": "A backup is running for this server. Try again when it has finished.",
     "NODE_BUSY": "The node is busy right now. Please try again in a moment.",
+    "NETWORK_MISSING": (
+        "The server network is missing on the node, so the server cannot start. "
+        "Please contact support."
+    ),
 }
 
 MAX_TECHNICAL = 1024

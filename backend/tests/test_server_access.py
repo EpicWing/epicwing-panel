@@ -151,6 +151,10 @@ DENIED_FOR_VIEWERS = [
     ("POST", "/databases", {"name": "x"}),
     ("POST", "/databases/00000000-0000-4000-8000-000000000007/rotate", None),
     ("DELETE", "/databases/00000000-0000-4000-8000-000000000007", None),
+    ("GET", "/domains", None),
+    ("POST", "/domains", {"domain": "www.example.com"}),
+    ("POST", "/domains/00000000-0000-4000-8000-000000000008/check", None),
+    ("DELETE", "/domains/00000000-0000-4000-8000-000000000008", None),
 ]
 
 # Routes with a server ID that are left out of the matrix on purpose.

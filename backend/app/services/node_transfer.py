@@ -32,6 +32,7 @@ from app.db import get_engine
 from app.models import Allocation, Node, Server
 from app.models.server import ServerBackup
 from app.services import audit, lifecycle
+from app.services.web import is_web_server
 
 log = logging.getLogger(__name__)
 
@@ -249,7 +250,9 @@ def _target_spec(db: Session, job: Job) -> dict[str, Any]:
     if allocation.server_id not in (None, server.id) or allocation.node_id != node.id:
         raise TransferError("The port on the new node is no longer free.")
     out = servers_api._outs(db, [server], reveal_secrets=True)[0]
-    return lifecycle.build_spec(server, [allocation], out.variables, node.ram_total_mb)
+    return lifecycle.build_spec(
+        server, [allocation], out.variables, node.ram_total_mb, web=is_web_server(db, server)
+    )
 
 
 def _switch(db: Session, job: Job) -> None:

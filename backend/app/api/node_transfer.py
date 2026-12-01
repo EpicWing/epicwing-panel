@@ -17,6 +17,7 @@ from app.models import Allocation, Node, Server
 from app.models.server import ServerBackup
 from app.security.server_access import ServerAccess, ServerPermission, server_access
 from app.services import audit, node_transfer
+from app.services.web import domain_count, is_web_server, node_settings, web_ready
 
 router = APIRouter(tags=["node-transfer"])
 
@@ -124,6 +125,13 @@ async def start_transfer(
     allocation = db.get(Allocation, body.allocation_id)
     if allocation is None or allocation.node_id != node.id or allocation.server_id is not None:
         raise _conflict("Choose a free port on the new node.")
+    if domain_count(db, server.id) > 0:
+        raise _conflict(
+            "Remove the domains of this server first. They have to point to the new node "
+            "and are added there again."
+        )
+    if is_web_server(db, server) and not web_ready(node_settings(db, node.id)):
+        raise _conflict("Web hosting is off on the new node.")
     for each in (db.get(Node, server.node_id), node):
         if each is not None and _agent_too_old(each.agent_version):
             raise _conflict(

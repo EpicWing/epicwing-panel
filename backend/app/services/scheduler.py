@@ -113,6 +113,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
         tasks.append(asyncio.create_task(remote_loop()))
         tasks.append(asyncio.create_task(ddos_store.store_loop(ddos_store.load())))
+        from app.services import web_sync
+
+        tasks.append(asyncio.create_task(web_sync.loop()))
     try:
         yield
     finally:

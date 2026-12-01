@@ -36,6 +36,8 @@ from app.api.password_reset import router as password_reset_router
 from app.api.schedules import router as schedules_router
 from app.api.server_databases import router as server_databases_router
 from app.api.ssh_keys import router as ssh_keys_router
+from app.api.web import node_router as web_node_router
+from app.api.web import router as web_router
 from app.config import get_settings
 from app.services.agent_errors import AgentFailure, agent_failure_handler
 from app.services.scheduler import lifespan
@@ -117,6 +119,8 @@ def create_app() -> FastAPI:
     app.include_router(panel.router, prefix="/api")
     app.include_router(marketplace_router, prefix="/api")
     app.include_router(node_transfer_router, prefix="/api")
+    app.include_router(web_router, prefix="/api")
+    app.include_router(web_node_router, prefix="/api")
     return app
 
 

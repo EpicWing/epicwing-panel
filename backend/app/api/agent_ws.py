@@ -20,7 +20,7 @@ from app.agentlink.registry import registry
 from app.db import get_db
 from app.models import Node, NodeCredential
 from app.security.ratelimit import agent_auth_limiter
-from app.services import audit
+from app.services import audit, web_sync
 from app.services.node_alerts import on_node_online, schedule_offline_alert
 
 log = logging.getLogger("epicwing.agent")
@@ -164,6 +164,7 @@ async def agent_socket(websocket: WebSocket, db: Annotated[Session, Depends(get_
         await websocket.send_json({"type": "auth_ok"})
         log.info("Agent %s verbunden", node_id)
         spawn(hub.rewatch(node_id))
+        web_sync.on_agent_connected(node_id)
         await _heartbeat_loop(websocket, db, node_id)
     except (WebSocketDisconnect, RuntimeError):
         pass

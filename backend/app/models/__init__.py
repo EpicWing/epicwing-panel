@@ -12,6 +12,7 @@ from app.models.schedule import Schedule, ScheduleTask
 from app.models.server import Allocation, Server, ServerCardImage, ServerVariable
 from app.models.sshkey import SshKey
 from app.models.user import RecoveryCode, User, UserAvatar, UserSession
+from app.models.web import NodeWebSettings, ServerDomain
 
 __all__ = [
     "ApiKey",
@@ -28,6 +29,7 @@ __all__ = [
     "Node",
     "NodeCredential",
     "NodeEnrollment",
+    "NodeWebSettings",
     "PanelSetting",
     "PasswordResetToken",
     "RecoveryCode",
@@ -38,6 +40,7 @@ __all__ = [
     "Server",
     "ServerCardImage",
     "ServerDatabase",
+    "ServerDomain",
     "ServerVariable",
     "User",
     "UserAvatar",
