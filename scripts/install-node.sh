@@ -19,6 +19,18 @@ SHA256=""
 BIND_IP=""
 FORCE=0
 SKIP_DOCKER=0
+WEB=1
+WEB_IP=""
+ACME_EMAIL=""
+ACME_CA="staging"
+UPDATE_POLICY=0
+
+# Web hosting: the node runs one Caddy proxy for the domains of its web servers.
+# The image is pinned by digest, the agent refuses it without one.
+PROXY_IMAGE="caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d"
+WEB_SUBNET="10.213.0.0/16"
+WEB_HTTP_PORT=8080
+WEB_HTTPS_PORT=8443
 
 die() { echo "Error: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
@@ -42,7 +54,16 @@ Options:
   --force           Enroll again and replace the policy
   --insecure        Allow http:// for local tests only
   --skip-docker     Do not install Docker when it is missing
+  --no-web          Leave web hosting (domains with HTTPS) off on this node
+  --web-ip <ip>     IPv4 address the web proxy listens on (default: the bind address)
+  --acme-email <e>  Email for Let's Encrypt notices (optional)
+  --acme-ca <ca>    staging (default, for testing) or production
+  --update-policy   Only add the web section to an existing policy.json and stop.
+                    Other settings in the file stay as they are.
   -h, --help        Show this help
+
+Web hosting needs the ports 80/tcp and 443/tcp free on this node. When something
+already listens there, the web section is written with web hosting off.
 
 The agent's enroll command takes the token as a command line argument, so it is
 visible in the process list for a moment. Run this on a machine only you can
@@ -61,12 +82,162 @@ while [ "$#" -gt 0 ]; do
     --force) FORCE=1; shift ;;
     --insecure) INSECURE=1; shift ;;
     --skip-docker) SKIP_DOCKER=1; shift ;;
+    --no-web) WEB=0; shift ;;
+    --web-ip) need_value "$@"; WEB_IP="$2"; shift 2 ;;
+    --acme-email) need_value "$@"; ACME_EMAIL="$2"; shift 2 ;;
+    --acme-ca) need_value "$@"; ACME_CA="$2"; shift 2 ;;
+    --update-policy) UPDATE_POLICY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; die "Unknown option: $1" ;;
   esac
 done
 
 [ "$(id -u)" -eq 0 ] || die "Run this script as root."
+
+case "$ACME_CA" in
+  staging|production) ;;
+  *) die "--acme-ca must be staging or production." ;;
+esac
+if [ -n "$ACME_EMAIL" ] && ! [[ "$ACME_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$ ]]; then
+  die "--acme-email is not a valid email address."
+fi
+case "$WEB_IP" in
+  *[!0-9.]*) die "--web-ip must be an IPv4 address." ;;
+esac
+
+# Prints what listens on port 80 or 443. Empty output means both are free.
+web_ports_busy() {
+  if ! command -v ss >/dev/null 2>&1; then
+    return 0
+  fi
+  ss -Hltn 2>/dev/null | awk '$4 ~ /:(80|443)$/ {print "  " $4}' | sort -u
+}
+
+# Warns when a route on this host already uses the web subnet (VPN, other bridge).
+check_web_subnet() {
+  if ip -4 route 2>/dev/null | grep -q '^10\.213\.'; then
+    echo "Warning: a route in $WEB_SUBNET exists on this host. Web networks of the agent use" >&2
+    echo "this range. Check 'ip -4 route' and set web.subnet in the policy.json if needed." >&2
+  fi
+}
+
+# Prints the web section of the policy as JSON. $1 is the proxy address (may be
+# empty, the agent then uses the bind_ip of the policy), $2 is true or false.
+web_section() {
+  local ip="$1" enabled="$2"
+  printf '{\n'
+  printf '    "enabled": %s,\n' "$enabled"
+  if [ -n "$ip" ]; then
+    printf '    "bind_ip": "%s",\n' "$ip"
+  fi
+  printf '    "http_port": %s,\n' "$WEB_HTTP_PORT"
+  printf '    "https_port": %s,\n' "$WEB_HTTPS_PORT"
+  printf '    "subnet": "%s",\n' "$WEB_SUBNET"
+  printf '    "proxy_image": "%s",\n' "$PROXY_IMAGE"
+  printf '    "proxy_caps": ["NET_BIND_SERVICE"],\n'
+  if [ -n "$ACME_EMAIL" ]; then
+    printf '    "acme_email": "%s",\n' "$ACME_EMAIL"
+  fi
+  printf '    "acme_ca": "%s",\n' "$ACME_CA"
+  printf '    "data_dir": "%s/proxy"\n' "$DATA_DIR"
+  printf '  }'
+}
+
+# Decides whether web hosting can be on and explains why not. Prints true or false.
+web_enabled_value() {
+  local busy
+  if [ "$WEB" -eq 0 ]; then
+    echo false
+    return
+  fi
+  busy="$(web_ports_busy)"
+  if [ -n "$busy" ]; then
+    {
+      echo "Note: port 80 or 443 is already in use on this node:"
+      echo "$busy"
+      echo "Web hosting stays off. Free the ports, set web.enabled to true in"
+      echo "$CONF_DIR/policy.json and restart the agent to use it later."
+    } >&2
+    echo false
+    return
+  fi
+  echo true
+}
+
+# Adds the web section to an existing policy.json and leaves every other setting
+# alone. Returns 0 when the file changed, 10 when there was nothing to do.
+merge_web_section() {
+  local policy="$1" section="$2" tmp backup
+  [ -f "$policy" ] || die "$policy does not exist."
+  tmp="$(mktemp)"
+  if command -v python3 >/dev/null 2>&1; then
+    local rc=0
+    python3 -I - "$policy" "$section" "$tmp" <<'PYEOF' || rc=$?
+import json
+import sys
+
+path, section, out = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    with open(path, encoding="utf-8") as f:
+        policy = json.load(f)
+except (OSError, ValueError):
+    sys.exit(2)
+if not isinstance(policy, dict):
+    sys.exit(2)
+if "web" in policy:
+    sys.exit(10)
+policy["web"] = json.loads(section)
+with open(out, "w", encoding="utf-8") as f:
+    json.dump(policy, f, indent=2)
+    f.write("\n")
+PYEOF
+    if [ "$rc" -ne 0 ]; then
+      rm -f "$tmp"
+      [ "$rc" -eq 10 ] && return 10
+      die "Could not read $policy as JSON. Nothing was changed."
+    fi
+  elif command -v jq >/dev/null 2>&1; then
+    if jq -e 'has("web")' "$policy" >/dev/null 2>&1; then
+      rm -f "$tmp"
+      return 10
+    fi
+    jq --argjson web "$section" '. + {web: $web}' "$policy" > "$tmp" \
+      || { rm -f "$tmp"; die "Could not read $policy as JSON. Nothing was changed."; }
+  else
+    rm -f "$tmp"
+    {
+      echo "Neither python3 nor jq is installed, so the web section was not added."
+      echo "Add it by hand to $policy:"
+      echo "  \"web\": $section"
+    } >&2
+    return 10
+  fi
+  backup="$policy.bak-$(date +%Y%m%d-%H%M%S)"
+  cp -p "$policy" "$backup"
+  chown "root:$AGENT_USER" "$tmp"
+  chmod 640 "$tmp"
+  mv -f "$tmp" "$policy"
+  info "Added the web section to $policy (backup: $backup)"
+  return 0
+}
+
+if [ "$UPDATE_POLICY" -eq 1 ]; then
+  POLICY="$CONF_DIR/policy.json"
+  [ -f "$POLICY" ] || die "No policy found at $POLICY. Install the node first."
+  # Quick look first, so a node that already has the section gets no port notes.
+  if grep -q '"web"[[:space:]]*:' "$POLICY"; then
+    info "The policy already has a web section, nothing to do."
+    exit 10
+  fi
+  check_web_subnet
+  rc=0
+  merge_web_section "$POLICY" "$(web_section "$WEB_IP" "$(web_enabled_value)")" || rc=$?
+  if [ "$rc" -eq 10 ]; then
+    info "The web section was not added, nothing changed."
+  fi
+  exit "$rc"
+fi
+
 [ -n "$PANEL" ] || { usage >&2; die "--panel is required."; }
 case "$PANEL" in
   https://*) ;;
@@ -198,6 +369,11 @@ if [ -n "$URL" ] || [ -n "$BINARY" ]; then
 fi
 "$BIN_DIR/epicwing-agent" version >/dev/null 2>&1 || die "The agent binary does not run on this machine."
 
+[ -n "$WEB_IP" ] || WEB_IP="$BIND_IP"
+check_web_subnet
+WEB_ENABLED="$(web_enabled_value)"
+WEB_SECTION="$(web_section "$WEB_IP" "$WEB_ENABLED")"
+
 POLICY="$CONF_DIR/policy.json"
 if [ ! -f "$POLICY" ] || [ "$FORCE" -eq 1 ]; then
   info "Writing $POLICY (bind address $BIND_IP)"
@@ -238,13 +414,15 @@ if [ ! -f "$POLICY" ] || [ "$FORCE" -eq 1 ]; then
   "data_dir": "$DATA_DIR/servers",
   "image_caps": {
     "nginx:1.27-alpine": ["CHOWN", "SETUID", "SETGID"]
-  }
+  },
+  "web": $WEB_SECTION
 }
 POLICYEOF
   chown "root:$AGENT_USER" "$POLICY"
   chmod 640 "$POLICY"
 else
   info "Keeping the existing $POLICY"
+  merge_web_section "$POLICY" "$WEB_SECTION" || true
 fi
 
 info "Writing the systemd unit"
@@ -318,3 +496,11 @@ echo "Open the ports of your game servers in the firewall, for example:"
 echo "  ufw allow 7777/udp"
 echo "Docker publishes ports itself. If a server is not reachable although it runs,"
 echo "check: iptables -S DOCKER-USER"
+if [ "$WEB_ENABLED" = "true" ]; then
+  echo
+  echo "Web hosting: open 80/tcp and 443/tcp in the firewall, Let's Encrypt needs both:"
+  echo "  ufw allow 80/tcp"
+  echo "  ufw allow 443/tcp"
+  echo "Then turn on web hosting for this node in the panel (node page, Web hosting) and"
+  echo "enter $WEB_IP as its public IPv4 address. Certificates come from Let's Encrypt $ACME_CA."
+fi

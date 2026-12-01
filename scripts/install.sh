@@ -52,7 +52,10 @@ Usage:
                 The old code is restored if the new panel does not start.
   update node   Replace the installed agent with the one from this release.
                 The old file is kept as epicwing-agent.old and is restored
-                if the new agent does not start.
+                if the new agent does not start. Adds the web section (web
+                hosting) to policy.json when it is missing and leaves every
+                other setting alone. Options such as --no-web, --web-ip,
+                --acme-email and --acme-ca are passed on (see install-node.sh).
 
 Supported CPUs for the agent: amd64 and arm64 (64-bit operating system needed).
 Without panel or node the script asks.
@@ -107,8 +110,27 @@ fetch_source() {
   tar xzf "$TMP/epicwing.tar.gz" -C "$TMP/src" --strip-components=1
 }
 
+# Adds the web section (web hosting) to the policy of an installed node. Every other
+# setting in policy.json stays as it is. Succeeds only when the file changed.
+add_web_policy() {
+  local rc=0
+  fetch_source
+  if [ ! -f "$TMP/src/scripts/install-node.sh" ]; then
+    printf '%sThe download has no install-node.sh, the policy was not changed.%s\n' "$RE" "$N" >&2
+    return 1
+  fi
+  bash "$TMP/src/scripts/install-node.sh" --update-policy "$@" || rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    10) return 1 ;;
+    *)
+      printf '%sThe web section could not be added (see above). The agent update goes on.%s\n' "$RE" "$N" >&2
+      return 1 ;;
+  esac
+}
+
 update_node() {
-  local bin="/opt/epicwing/epicwing-agent" old new
+  local bin="/opt/epicwing/epicwing-agent" old new policy_changed=0
   [ -x "$bin" ] || die "No agent found at $bin. Install it first: install.sh node"
   detect_arch
 
@@ -120,8 +142,20 @@ update_node() {
     || die "Checksum of the download does not match. Nothing was changed."
   chmod 0755 "$TMP/agent"
 
+  # Agents before 0.4.0 ignore the web section, so it is safe to add it first.
+  if add_web_policy "$@"; then
+    policy_changed=1
+  fi
+
   if [ "$(sha256sum "$bin" | cut -d' ' -f1)" = "$AGENT_SHA256" ]; then
     info "The agent is already up to date ($old)."
+    if [ "$policy_changed" -eq 1 ]; then
+      info "Restarting epicwing-agent to load the new policy"
+      systemctl restart epicwing-agent || true
+      sleep 3
+      systemctl is-active --quiet epicwing-agent \
+        || die "The agent did not start with the new policy. Check: journalctl -u epicwing-agent -n 50"
+    fi
     return 0
   fi
 
@@ -307,7 +341,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 if [ "$UPDATE" -eq 1 ]; then
-  if [ "$MODE" = "node" ]; then update_node; else update_panel; fi
+  if [ "$MODE" = "node" ]; then update_node "$@"; else update_panel; fi
   exit 0
 fi
 
