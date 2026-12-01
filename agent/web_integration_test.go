@@ -211,7 +211,8 @@ func TestWebHostingIntegration(t *testing.T) {
 		if c[0].Config.Labels[proxyLabel] != "true" || c[0].Config.Labels[managedLabel] != "" {
 			t.Errorf("labels: %v", c[0].Config.Labels)
 		}
-		if strings.Join(h.CapDrop, ",") != "ALL" || strings.Join(h.CapAdd, ",") != "NET_BIND_SERVICE" {
+		// Docker reports added capabilities with the CAP_ prefix.
+		if strings.Join(h.CapDrop, ",") != "ALL" || strings.TrimPrefix(strings.Join(h.CapAdd, ","), "CAP_") != "NET_BIND_SERVICE" {
 			t.Errorf("caps: drop %v add %v", h.CapDrop, h.CapAdd)
 		}
 		want := map[string]string{"8080/tcp": bindIP + ":80", "8443/tcp": bindIP + ":443"}
