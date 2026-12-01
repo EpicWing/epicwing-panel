@@ -11,6 +11,7 @@
 - Nodes have a new Web hosting tab for administrators: turn it on, set the public IPv4 (and IPv6) address and choose staging or production certificates
 - New permission "Manage domains" for members of a server, and a Domains group in the server activity
 - Certificates that run out in less than 14 days raise a notification
+- New bundled egg "Website with HTTPS": serves the files in the www folder of the server through the web proxy. Eggs can mark themselves as web eggs with a `web` section in their config, which survives export and import
 - The agent refuses to create or start a server when the server network is missing, so nothing ends up in Docker's default bridge
 - The node installer writes a web section into policy.json. It checks that ports 80 and 443 are free and leaves web hosting off when they are not. `install.sh update node` adds the section to an existing policy.json without touching other settings
 

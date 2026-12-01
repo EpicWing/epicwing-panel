@@ -47,6 +47,8 @@ def egg_web_config(egg: Egg | None) -> dict[str, Any] | None:
 
 
 def egg_web_port(egg: Egg | None) -> int | None:
+    """A fixed port from the egg's web section. With port_env (normally SERVER_PORT)
+    the site listens on the server's primary port, which is the default anyway."""
     web = egg_web_config(egg)
     port = web.get("port") if web else None
     if isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535:

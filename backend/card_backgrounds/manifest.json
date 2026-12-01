@@ -13,7 +13,8 @@
       "eggs": [
         "Discord Bot Python",
         "Discord Bot Node.js",
-        "Static Website"
+        "Static Website",
+        "Website with HTTPS"
       ]
     }
   ]

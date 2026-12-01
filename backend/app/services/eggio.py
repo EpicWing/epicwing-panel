@@ -22,6 +22,34 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 MAX_STARTUP_CHARS = 2048
+WEB_PROTOCOLS = ("http",)
+
+
+def _web(value: Any, warnings: list[str]) -> dict[str, Any] | None:
+    """The optional web section (web hosting): which port the site listens on and how
+    the proxy talks to it. Accepts a dict or its JSON text, unknown keys are dropped."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            value = None
+    if not isinstance(value, dict):
+        warnings.append("The web section of the egg is not valid and was ignored.")
+        return None
+    web: dict[str, Any] = {}
+    port_env = value.get("port_env")
+    if isinstance(port_env, str) and _ENV.fullmatch(port_env):
+        web["port_env"] = port_env
+    port = value.get("port")
+    if isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535:
+        web["port"] = port
+    proto = value.get("proto", "http")
+    if proto not in WEB_PROTOCOLS:
+        warnings.append("The web section uses a protocol other than http, http is used.")
+    web["proto"] = "http"
+    return web
 
 
 def _startup(value: Any) -> str:
@@ -130,6 +158,9 @@ def import_egg(data: dict[str, Any]) -> tuple[dict[str, Any], str, list[str]]:
     config: dict[str, Any] = {k: source[k] for k in CONFIG_KEYS if k in source}
     if features:
         config["features"] = features
+    web = _web(source.get("web"), warnings)
+    if web is not None:
+        config["web"] = web
     install = (data.get("scripts") or {}).get("installation") or {}
     if not isinstance(install, dict):
         install = {}
@@ -174,6 +205,8 @@ def export_egg(egg: Any, variables: list[Any]) -> dict[str, Any]:
     install = stored.get("install") if isinstance(stored.get("install"), dict) else {}
     config = {key: _text(stored.get(key)) for key in CONFIG_KEYS}
     config["stop"] = egg.stop_command or "^C"
+    if isinstance(stored.get("web"), dict):
+        config["web"] = json.dumps(stored["web"])
     stored_features = stored.get("features")
     features = (
         [f for f in stored_features if isinstance(f, str)]
