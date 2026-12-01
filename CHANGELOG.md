@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0-beta
+
+### What's new
+
+- Web hosting: servers can get their own domains with HTTPS. Each node runs one small Caddy proxy that gets and renews Let's Encrypt certificates for these domains. Web hosting is off until an administrator turns it on for a node
+- A new Domains tab on the server page: add a domain, see what DNS record it needs, check it and remove it. The panel only hands a domain to the proxy after its DNS points to the node, which keeps Let's Encrypt limits safe
+- A domain belongs to one server across the whole panel. Wildcards and DNS-01 are not supported in this release
+- Web servers publish no ports. They sit in their own internal network that only the proxy joins, next to the usual server network
+- Nodes have a new Web hosting tab for administrators: turn it on, set the public IPv4 (and IPv6) address and choose staging or production certificates
+- New permission "Manage domains" for members of a server, and a Domains group in the server activity
+- Certificates that run out in less than 14 days raise a notification
+- The agent refuses to create or start a server when the server network is missing, so nothing ends up in Docker's default bridge
+- The node installer writes a web section into policy.json. It checks that ports 80 and 443 are free and leaves web hosting off when they are not. `install.sh update node` adds the section to an existing policy.json without touching other settings
+
+### Update
+
+Panel (makes a database backup first). This release has the database migration `0034`. It adds the tables `node_web_settings` and `server_domains`; existing nodes and servers are not changed and web hosting stays off.
+
+Nodes need agent 0.4.0 for web hosting. Older agents keep working with this panel, they only cannot host domains.
+
 ## 0.3.6-beta (2026-11-29)
 
 ### What's new
