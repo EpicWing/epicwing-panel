@@ -13,13 +13,13 @@
 # Set EPICWING_SHA256 to check the downloaded archive against a checksum.
 set -euo pipefail
 
-VERSION="v0.3.6-beta"
+VERSION="v0.4.0-beta"
 REPO="EpicWing/epicwing-panel"
 ARCHIVE_URL="https://github.com/$REPO/archive/refs/tags/$VERSION.tar.gz"
 AGENT_BASE_URL="https://github.com/$REPO/releases/download/$VERSION/epicwing-agent-linux-"
 # One checksum per CPU type: sha256sum epicwing-agent-linux-<arch>
-AGENT_SHA256_AMD64="d776b1232ab96835b9937e5b07d482ac66d66712b6cc902df17d8b98ceb13783"
-AGENT_SHA256_ARM64="57b5a5f6f7decb893a868b9e5ccbde256c833e323102d6b7261ac9a430cafee7"
+AGENT_SHA256_AMD64="9db440eb59c2ad404b975a84696ec38b6747f26c5fec71aa4048dc1434771a9a"
+AGENT_SHA256_ARM64="61e3e908305e846164efad58edc628eee545eead6536147f92ce83deeae7d706"
 
 # Paths used by install-panel.sh
 APP_USER="epicwing"
