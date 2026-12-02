@@ -20,7 +20,25 @@
 
 Panel (makes a database backup first). This release has the database migration `0034`. It adds the tables `node_web_settings` and `server_domains`; existing nodes and servers are not changed and web hosting stays off.
 
-Nodes need agent 0.4.0 for web hosting. Older agents keep working with this panel, they only cannot host domains.
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update panel
+```
+
+This release changes the agent, so update your nodes too. Web hosting needs agent 0.4.0; older agents keep working with this panel, they only cannot host domains.
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update node
+```
+
+The node update also writes the web section into policy.json. After that, turn on web hosting per node in the panel.
+
+### New install
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) panel
+```
+
+Use a domain name for the panel, not an IP address, and give an e-mail for Let's Encrypt when the installer asks. Nodes need this to connect.
 
 ## 0.3.6-beta (2026-11-29)
 
