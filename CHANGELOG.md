@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0-beta
+## 0.4.0-beta (2026-12-02)
 
 ### What's new
 
