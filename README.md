@@ -74,6 +74,7 @@ Options, the manual installation, updating and troubleshooting are in
 ## Screenshots
 
 <p>
+<a href="docs/assets/screenshot-admin.png"><img src="docs/assets/screenshot-admin.png" alt="Admin overview with node load" width="98%"></a>
 <a href="docs/assets/screenshot-servers.png"><img src="docs/assets/screenshot-servers.png" alt="Servers" width="49%"></a>
 <a href="docs/assets/screenshot-console.png"><img src="docs/assets/screenshot-console.png" alt="Console and live usage" width="49%"></a>
 <a href="docs/assets/screenshot-marketplace.png"><img src="docs/assets/screenshot-marketplace.png" alt="Marketplace" width="49%"></a>
