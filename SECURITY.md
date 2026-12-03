@@ -3,7 +3,7 @@
 EpicWing is in beta. Please report vulnerabilities privately and do not open a
 public issue.
 
-**Contact:** support@epicwing.de
+**Contact:** security@epicwing.de
 
 Include what you found, how to reproduce it and the version or commit. We aim to
 answer within a few days. Please give us a reasonable time to fix the problem
