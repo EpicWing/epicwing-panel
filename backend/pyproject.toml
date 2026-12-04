@@ -4,6 +4,9 @@ version = "0.4.0b0"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
+    # opentelemetry-api 1.46 changed get_logger(), which breaks every request in
+    # fastapi 0.165. Lift this once fastapi supports the new signature.
+    "opentelemetry-api<1.46",
     "uvicorn[standard]>=0.30",
     "sqlalchemy>=2.0",
     "psycopg[binary]>=3.2",
