@@ -1,0 +1,51 @@
+# Exact versions of a run that passed the whole test suite (1050 tests, 1 skipped) and
+# the security review of 2026-12. The installer does not use this file: it installs from
+# pyproject.toml so a new release is not blocked by a pin without a wheel for the target
+# system. Use it to reproduce a known state, to audit, or in CI:
+#
+#   uv venv && uv pip install -r requirements.lock && uv pip install --no-deps -e .
+#
+alembic==1.20.1
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+argon2-cffi==25.1.0
+argon2-cffi-bindings==26.2.0
+bcrypt==5.1.0
+certifi==2026.11.20
+cffi==2.1.1
+click==8.5.1
+croniter==7.0.0
+cryptography==51.0.1
+fastapi==0.165.1
+h11==0.16.0
+httpcore==1.0.9
+httptools==0.9.0
+httpx==0.29.0
+idna==3.21
+mako==1.4.3
+markupsafe==3.0.4
+opentelemetry-api==1.45.3
+packaging==26.4
+pillow==13.0.0
+psycopg==3.3.9
+psycopg-binary==3.3.9
+pycparser==3.12
+pydantic==2.14.4
+pydantic-core==2.50.5
+pydantic-settings==2.16.4
+pymysql==1.2.4
+pyotp==2.12.4
+python-dateutil==4.0.0
+python-dotenv==1.2.4
+pyyaml==6.0.4
+qrcode==8.2
+sqlalchemy==2.1.9
+starlette==1.10.0
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+tzdata==2026.6
+uvicorn==0.55.0
+uvloop==0.23.0
+watchfiles==1.3.0
+websockets==17.4

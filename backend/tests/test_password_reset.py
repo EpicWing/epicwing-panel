@@ -10,8 +10,9 @@ from app.models import PasswordResetToken
 from app.security.ratelimit import (
     login_email_limiter,
     reset_confirm_ip_limiter,
+    reset_probe_ip_limiter,
     reset_request_email_limiter,
-    reset_request_ip_limiter,
+    reset_send_ip_limiter,
 )
 from app.services import mail
 
@@ -26,7 +27,8 @@ TOKEN = re.compile(r"#token=([A-Za-z0-9_-]+)")
 @pytest.fixture(autouse=True)
 def outbox(monkeypatch):
     for limiter in (
-        reset_request_ip_limiter,
+        reset_probe_ip_limiter,
+        reset_send_ip_limiter,
         reset_request_email_limiter,
         reset_confirm_ip_limiter,
     ):
@@ -179,3 +181,36 @@ def test_requests_per_ip_are_limited(client):
     for index in range(10):
         assert client.post(REQUEST, json={"email": f"user{index}@example.test"}).status_code == 202
     assert client.post(REQUEST, json={"email": "one-more@example.test"}).status_code == 429
+
+
+def _accounts(db_session, count: int) -> list[str]:
+    """Existing accounts, one per address, created directly in the database."""
+    from app.models import User
+    from app.security.passwords import hash_password
+
+    emails = []
+    for index in range(count):
+        email = f"person{index}@example.test"
+        db_session.add(User(email=email, password_hash=hash_password(PASSWORD)))
+        emails.append(email)
+    db_session.commit()
+    return emails
+
+
+def test_successful_requests_do_not_use_up_the_ip_budget(client, db_session, outbox):
+    """People behind one address (NAT, office, CDN) can keep resetting their passwords.
+
+    Requests that really send a mail must not count against the probe budget of the IP.
+    """
+    emails = _accounts(db_session, 12)
+    for email in emails:
+        assert client.post(REQUEST, json={"email": email}).status_code == 202
+    assert len(outbox) == 12
+
+
+def test_mails_per_ip_are_still_limited(client, db_session, outbox):
+    """The separate budget for really sent mails stops a flood from one address."""
+    emails = _accounts(db_session, 21)
+    for email in emails:
+        assert client.post(REQUEST, json={"email": email}).status_code == 202
+    assert len(outbox) == 20

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- A proxy or CDN in front of nginx no longer puts every user into one address: the panel installer can write `set_real_ip_from` and `real_ip_header` (`--real-ip-from`, `--real-ip-header`), so per-IP limits and the audit log see the real client. Directly behind nginx nothing changes. See `docs/INSTALL.md`
+- Password reset requests that really send a mail no longer use up the per-IP budget of the address: probes and sent mails have separate budgets, and every input still gets the same answer
+- `/api/` answers now carry HSTS, `X-Frame-Options`, `X-Content-Type-Options` and `Referrer-Policy` as well, and the panel ships a Content-Security-Policy
+- The panel writes a warning to its log when `EPICWING_ENCRYPTION_KEY` is shorter than 32 characters (it protects the stored SMTP, database and two-factor secrets)
+- The client address is resolved in one function instead of five copies, so the rule cannot drift between modules
+
+### Also
+
+- `backend/requirements.lock` pins the packages of a verified run; the installer still installs from `pyproject.toml`
+- `docs/INSTALL.md` explains why the backend must run as one process, and `docs/SECURITY-REVIEW-2026-12.md` records the review, its findings and the open points
+
 ## 0.4.0-beta (2026-12-02)
 
 ### What's new

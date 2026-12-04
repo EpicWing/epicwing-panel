@@ -77,6 +77,10 @@ The backend reads `.env` from its working directory. Fill in at least:
 
 - `DATABASE_URL`
 - `EPICWING_SECRET_KEY` and `EPICWING_ENCRYPTION_KEY` (the generator commands are in `.env.example`)
+  The encryption key protects the stored secrets (SMTP password, database passwords,
+  two-factor secrets) and should be at least 32 characters; a shorter value works but
+  the panel writes a warning to its log at every start. Do not change it later without
+  entering those secrets again: a new key cannot read the old data.
 - `EPICWING_ENV=production`
 - `EPICWING_PUBLIC_URL`, the public address of the panel, e.g. `https://panel.example.com`
 
@@ -112,8 +116,10 @@ useradd --system --home-dir /opt/epicwing --shell /usr/sbin/nologin epicwing
 chown -R epicwing:epicwing /opt/epicwing/backend
 ```
 
-Run the backend as a systemd service under that user. Use a single
-process, do not add workers.
+Run the backend as a systemd service under that user. Use a single process, do not add
+workers: the limits for sign-in attempts and the one-time tickets for the console and
+the direct file transfers live in the memory of that process, so a second worker would
+double every limit and a restart clears them.
 
 ```ini
 [Unit]
@@ -143,6 +149,11 @@ map $http_upgrade $epicwing_upgrade {
     ''      close;
 }
 
+# Only needed when another proxy or a CDN sits in front of nginx (see below).
+# set_real_ip_from 173.245.48.0/20;
+# real_ip_header CF-Connecting-IP;
+# real_ip_recursive on;
+
 server {
     listen 80;
     server_name panel.example.com;
@@ -170,6 +181,13 @@ server {
         proxy_buffering off;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
+        # nginx does not inherit add_header into a location that sets its own, so the
+        # full set is repeated here.
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: wss:" always;
     }
 
     location / {
@@ -178,10 +196,31 @@ server {
         add_header X-Frame-Options "DENY" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: wss:" always;
         try_files $uri /index.html;
     }
 }
 ```
+
+### Behind a CDN or another proxy
+
+The panel takes the client address from the connection; uvicorn replaces it with
+`X-Forwarded-For` for connections from `127.0.0.1`, so directly behind this nginx the
+real client is already seen. If Cloudflare, a load balancer or a second proxy is in
+front, nginx must be told to trust it, otherwise every user shows up with the address
+of the CDN: the per-IP limits for sign-in and password reset then share one bucket for
+all users and the audit log records the wrong address.
+
+```bash
+# Cloudflare ranges: https://www.cloudflare.com/ips/
+bash scripts/install-panel.sh --real-ip-from "173.245.48.0/20,103.21.244.0/22,..." \
+  --real-ip-header CF-Connecting-IP
+```
+
+Both values may also come from the environment (`EPICWING_REAL_IP_FROM`,
+`EPICWING_REAL_IP_HEADER`). Only known header names are accepted
+(`CF-Connecting-IP`, `X-Forwarded-For`, `X-Real-IP`, `True-Client-IP`) and the list is
+checked for addresses before it reaches the nginx file.
 
 ## 6. Nodes
 

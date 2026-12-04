@@ -6,7 +6,7 @@ def _login(client, email, password):
 
 
 def _set_ip(monkeypatch, ip):
-    monkeypatch.setattr("app.api.auth._client_ip", lambda request: ip)
+    monkeypatch.setattr("app.api.auth.client_ip", lambda request: ip)
 
 
 def test_lockout_only_blocks_the_attacking_ip(client, credentials, monkeypatch):

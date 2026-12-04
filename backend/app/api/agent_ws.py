@@ -21,6 +21,7 @@ from app.db import get_db
 from app.models import Node, NodeCredential
 from app.security.ratelimit import agent_auth_limiter
 from app.services import audit, web_sync
+from app.services.client_ip import client_ip
 from app.services.node_alerts import on_node_online, schedule_offline_alert
 
 log = logging.getLogger("epicwing.agent")
@@ -142,7 +143,7 @@ async def _heartbeat_loop(websocket: WebSocket, db: Session, node_id: uuid.UUID)
 async def agent_socket(websocket: WebSocket, db: Annotated[Session, Depends(get_db)]) -> None:
     # Login works with a signature, not with cookies. An Origin header
     # does not matter then: a browser cannot create this signature.
-    ip = websocket.client.host if websocket.client else "unknown"
+    ip = client_ip(websocket)
     if agent_auth_limiter.retry_after(ip):
         await websocket.close(code=protocol.WS_POLICY_VIOLATION)
         return

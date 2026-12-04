@@ -26,6 +26,7 @@ from app.security.server_access import (
     server_access,
 )
 from app.services import audit, lifecycle, stats_history
+from app.services.client_ip import client_ip
 
 router = APIRouter(prefix="/servers", tags=["console"])
 
@@ -176,7 +177,7 @@ async def console_socket(websocket: WebSocket, server_id: uuid.UUID, db: DbSessi
         await websocket.close(code=protocol.WS_GOING_AWAY)
         return
 
-    ip = websocket.client.host if websocket.client else "unknown"
+    ip = client_ip(websocket)
     try:
         await run_in_threadpool(
             audit.record,

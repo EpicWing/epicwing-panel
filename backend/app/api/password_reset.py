@@ -18,11 +18,13 @@ from app.security.passwords import hash_password
 from app.security.ratelimit import (
     login_email_limiter,
     reset_confirm_ip_limiter,
+    reset_probe_ip_limiter,
     reset_request_email_limiter,
-    reset_request_ip_limiter,
+    reset_send_ip_limiter,
 )
 from app.services import audit
 from app.services import mail as mail_service
+from app.services.client_ip import client_ip
 
 log = logging.getLogger("epicwing.password_reset")
 router = APIRouter(prefix="/auth/password-reset", tags=["auth"])
@@ -40,10 +42,6 @@ class ResetRequest(BaseModel):
 class ResetConfirm(BaseModel):
     token: str = Field(min_length=16, max_length=200)
     new_password: str = Field(min_length=8, max_length=1024)
-
-
-def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
 
 
 def _hash(token: str) -> str:
@@ -100,11 +98,10 @@ def request_reset(
     if config is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Password reset is not available.")
 
-    ip = _client_ip(request)
-    wait = reset_request_ip_limiter.retry_after(ip)
+    ip = client_ip(request)
+    wait = reset_probe_ip_limiter.retry_after(ip)
     if wait:
         raise _too_many(wait)
-    reset_request_ip_limiter.add_failure(ip)
 
     email = body.email.strip().lower()
     if reset_request_email_limiter.retry_after(email):
@@ -114,7 +111,16 @@ def request_reset(
 
     user = db.scalar(select(User).where(User.email == email))
     if user is None or user.disabled_at is not None:
+        # Only requests for unknown or disabled accounts count against the IP. A
+        # successful request must not use up the budget of everyone behind the same
+        # NAT address; it is limited per address above and per sending IP below.
+        reset_probe_ip_limiter.add_failure(ip)
         return ACCEPTED
+
+    if reset_send_ip_limiter.retry_after(ip):
+        # Silent as well: same answer for every input, no hint about the address.
+        return ACCEPTED
+    reset_send_ip_limiter.add_failure(ip)
 
     now = datetime.now(UTC)
     token = secrets.token_urlsafe(32)
@@ -147,7 +153,7 @@ def request_reset(
 
 @router.post("/confirm", status_code=status.HTTP_204_NO_CONTENT)
 def confirm_reset(body: ResetConfirm, request: Request, db: DbSession) -> None:
-    ip = _client_ip(request)
+    ip = client_ip(request)
     wait = reset_confirm_ip_limiter.retry_after(ip)
     if wait:
         raise _too_many(wait)

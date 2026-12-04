@@ -20,12 +20,9 @@ from app.security.passwords import verify_password
 from app.security.ratelimit import password_change_limiter, totp_limiter
 from app.security.sessions import AuthContext, CurrentAuth, revoke_other_sessions
 from app.services import audit
+from app.services.client_ip import client_ip
 
 router = APIRouter(prefix="/auth/2fa", tags=["2fa"])
-
-
-def _ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
 
 
 def _too_many(wait: int) -> HTTPException:
@@ -55,7 +52,7 @@ def _check_password(db: Session, auth: AuthContext, password: str, request: Requ
         raise _too_many(wait)
     if not verify_password(auth.user.password_hash, password):
         password_change_limiter.add_failure(key)
-        audit.record(db, "auth.2fa_password_failed", actor_id=auth.user.id, ip=_ip(request))
+        audit.record(db, "auth.2fa_password_failed", actor_id=auth.user.id, ip=client_ip(request))
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The password is incorrect.")
     password_change_limiter.reset(key)
 
@@ -72,7 +69,7 @@ def _check_code(
         ok = totp.consume_recovery_code(db, auth.user, code)
     if not ok:
         totp_limiter.add_failure(key)
-        audit.record(db, "auth.2fa_code_failed", actor_id=auth.user.id, ip=_ip(request))
+        audit.record(db, "auth.2fa_code_failed", actor_id=auth.user.id, ip=client_ip(request))
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The code is incorrect.")
     totp_limiter.reset(key)
 
@@ -101,7 +98,7 @@ def setup(
         raise _conflict("Two-factor authentication is already enabled.")
     secret = totp.begin_enrollment(db, auth.user)
     uri = totp.provisioning_uri(secret, auth.user.email)
-    audit.record(db, "auth.2fa_setup_started", actor_id=auth.user.id, ip=_ip(request))
+    audit.record(db, "auth.2fa_setup_started", actor_id=auth.user.id, ip=client_ip(request))
     _no_store(response)
     return SetupResponse(secret=secret, otpauth_uri=uri, qr_svg=_qr_svg(uri))
 
@@ -122,7 +119,7 @@ def enable(
     codes = totp.activate(db, auth.user)
     revoke_other_sessions(db, auth.session)
     db.commit()
-    audit.record(db, "auth.2fa_enabled", actor_id=auth.user.id, ip=_ip(request))
+    audit.record(db, "auth.2fa_enabled", actor_id=auth.user.id, ip=client_ip(request))
     _no_store(response)
     return RecoveryCodesResponse(recovery_codes=codes)
 
@@ -141,7 +138,7 @@ def disable(
     totp.disable(db, auth.user)
     revoke_other_sessions(db, auth.session)
     db.commit()
-    audit.record(db, "auth.2fa_disabled", actor_id=auth.user.id, ip=_ip(request))
+    audit.record(db, "auth.2fa_disabled", actor_id=auth.user.id, ip=client_ip(request))
 
 
 @router.post("/recovery-codes")
@@ -157,6 +154,6 @@ def regenerate_recovery_codes(
     _check_password(db, auth, body.password, request)
     _check_code(db, auth, body.code, request, allow_recovery=False)
     codes = totp.generate_recovery_codes(db, auth.user)
-    audit.record(db, "auth.2fa_recovery_regenerated", actor_id=auth.user.id, ip=_ip(request))
+    audit.record(db, "auth.2fa_recovery_regenerated", actor_id=auth.user.id, ip=client_ip(request))
     _no_store(response)
     return RecoveryCodesResponse(recovery_codes=codes)

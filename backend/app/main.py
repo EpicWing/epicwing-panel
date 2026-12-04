@@ -44,9 +44,30 @@ from app.services.scheduler import lifespan
 
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
+# A key this short still works, but it protects stored secrets (SMTP password, database
+# passwords, TOTP secrets), so it is worth a warning instead of a silent start. Refusing
+# to start would strand an existing installation: a new key cannot decrypt the old data.
+MIN_ENCRYPTION_KEY_LENGTH = 32
+
+
+def warn_about_weak_settings(settings) -> None:
+    key = settings.epicwing_encryption_key
+    if len(key) < MIN_ENCRYPTION_KEY_LENGTH:
+        logging.getLogger("epicwing").warning(
+            "EPICWING_ENCRYPTION_KEY is only %d characters long and protects the "
+            "stored secrets of this panel. Use at least %d characters, for example the "
+            'value of `python -c "from cryptography.fernet import Fernet; '
+            'print(Fernet.generate_key().decode())"`. '
+            "Changing the key makes the existing stored secrets unreadable: enter the SMTP "
+            "password, the database passwords and the two-factor secrets again afterwards.",
+            len(key),
+            MIN_ENCRYPTION_KEY_LENGTH,
+        )
+
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    warn_about_weak_settings(settings)
 
     app = FastAPI(
         title="EpicWing",
