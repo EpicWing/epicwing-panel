@@ -1,29 +1,28 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" alt="EpicWing" width="72">
-</p>
-
-<h1 align="center">EpicWing</h1>
-
-<p align="center">
-  Self-hosted panel for anything that runs in Docker.<br>
-  Game servers, Discord bots, web apps and databases on your own machines.
+  <img src="docs/assets/banner-dark.svg" alt="EpicWing: self-hosted panel for anything that runs in Docker" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/EpicWing/epicwing-panel/actions/workflows/ci.yml"><img src="https://github.com/EpicWing/epicwing-panel/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/EpicWing/epicwing-panel?v=2" alt="MIT license"></a>
-  <a href="https://github.com/EpicWing/epicwing-panel/releases"><img src="https://img.shields.io/github/v/release/EpicWing/epicwing-panel?include_prereleases" alt="Release"></a>
-  <img src="https://img.shields.io/badge/Debian-13-A81D33?logo=debian&logoColor=white" alt="Debian 13">
-  <img src="https://img.shields.io/badge/status-beta-orange" alt="Beta">
-  <a href="https://discord.gg/tc7xtNPsmh"><img src="https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
+  <a href="https://github.com/EpicWing/epicwing-panel/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EpicWing/epicwing-panel/ci.yml?branch=main&style=flat-square&label=CI&labelColor=18181b" alt="CI"></a>
+  <a href="https://github.com/EpicWing/epicwing-panel/releases"><img src="https://img.shields.io/github/v/release/EpicWing/epicwing-panel?include_prereleases&style=flat-square&label=release&labelColor=18181b&color=f5a524" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3f3f46?style=flat-square&labelColor=18181b" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/Debian-13-A81D33?style=flat-square&logo=debian&logoColor=white&labelColor=18181b" alt="Debian 13">
+  <a href="https://discord.gg/tc7xtNPsmh"><img src="https://img.shields.io/badge/Discord-join-5865F2?style=flat-square&logo=discord&logoColor=white&labelColor=18181b" alt="Discord"></a>
+  <a href="https://github.com/EpicWing/epicwing-panel/stargazers"><img src="https://img.shields.io/github/stars/EpicWing/epicwing-panel?style=flat-square&labelColor=18181b&color=f5a524" alt="Stars"></a>
 </p>
 
 <p align="center">
-  <a href="#installation">Installation</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#documentation">Documentation</a> ·
-  <a href="#limitations">Limitations</a> ·
+  <b>
+  <a href="#installation">Installation</a> &nbsp;•&nbsp;
+  <a href="#features">Features</a> &nbsp;•&nbsp;
+  <a href="#documentation">Documentation</a> &nbsp;•&nbsp;
+  <a href="#limitations">Limitations</a> &nbsp;•&nbsp;
   <a href="CHANGELOG.md">Changelog</a>
+  </b>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshot-admin.png" alt="EpicWing admin overview" width="90%">
 </p>
 
 EpicWing is a self-hosted panel for anything that runs in a Docker container. You add your own
@@ -74,7 +73,6 @@ Options, the manual installation, updating and troubleshooting are in
 ## Screenshots
 
 <p>
-<a href="docs/assets/screenshot-admin.png"><img src="docs/assets/screenshot-admin.png" alt="Admin overview with node load" width="98%"></a>
 <a href="docs/assets/screenshot-servers.png"><img src="docs/assets/screenshot-servers.png" alt="Servers" width="49%"></a>
 <a href="docs/assets/screenshot-console.png"><img src="docs/assets/screenshot-console.png" alt="Console and live usage" width="49%"></a>
 <a href="docs/assets/screenshot-marketplace.png"><img src="docs/assets/screenshot-marketplace.png" alt="Marketplace" width="49%"></a>

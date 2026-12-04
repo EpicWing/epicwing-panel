@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="0%" r="75%">
+      <stop offset="0" stop-color="#f5a524" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#f5a524" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.04"/>
+    </pattern>
+    <linearGradient id="line" x1="0" x2="1">
+      <stop offset="0" stop-color="#f5a524" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#f5a524"/>
+      <stop offset="1" stop-color="#f5a524" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="320" rx="20" fill="#0b0b0d"/>
+  <rect width="1280" height="320" rx="20" fill="url(#grid)"/>
+  <rect width="1280" height="320" rx="20" fill="url(#glow)"/>
+  <rect x="0.5" y="0.5" width="1279" height="319" rx="20" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
+  <rect x="340" y="0" width="600" height="2" fill="url(#line)"/>
+
+  <g transform="translate(412 62) scale(4.2)" fill="#f5a524">
+    <path d="M3 19 13 5h4L9 19Z"/>
+    <path d="m11 19 7-9h4l-7 9Z"/>
+  </g>
+  <text x="526" y="140" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="76" font-weight="700" fill="#f4f4f5" letter-spacing="-1">EpicWing</text>
+
+  <text x="640" y="208" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="26" fill="#a1a1aa">Self-hosted panel for anything that runs in Docker</text>
+
+  <g font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" fill="#e4e4e7" text-anchor="middle">
+    <rect x="322" y="240" width="140" height="36" rx="18" fill="#f5a524" fill-opacity="0.1" stroke="#f5a524" stroke-opacity="0.35"/>
+    <text x="392" y="264">Game servers</text>
+    <rect x="478" y="240" width="140" height="36" rx="18" fill="#f5a524" fill-opacity="0.1" stroke="#f5a524" stroke-opacity="0.35"/>
+    <text x="548" y="264">Discord bots</text>
+    <rect x="634" y="240" width="140" height="36" rx="18" fill="#f5a524" fill-opacity="0.1" stroke="#f5a524" stroke-opacity="0.35"/>
+    <text x="704" y="264">Websites</text>
+    <rect x="790" y="240" width="140" height="36" rx="18" fill="#f5a524" fill-opacity="0.1" stroke="#f5a524" stroke-opacity="0.35"/>
+    <text x="860" y="264">Databases</text>
+  </g>
+</svg>
