@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 80" width="400" height="80">
+  <g transform="translate(0 4) scale(3)" fill="#f5a524">
+    <path d="M3 19 13 5h4L9 19Z"/>
+    <path d="m11 19 7-9h4l-7 9Z"/>
+  </g>
+  <text x="80" y="60" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="54" font-weight="700" letter-spacing="1" fill="#18181b">EPICWING</text>
+</svg>
