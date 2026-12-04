@@ -1,9 +1,9 @@
 import uuid
 
-from fastapi import Request
 from sqlalchemy.orm import Session
 
 from app.models import AuditLog
+from app.services.client_ip import client_ip  # noqa: F401  (re-exported for callers)
 
 
 def record(
@@ -30,7 +30,3 @@ def record(
         )
     )
     db.commit()
-
-
-def client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"

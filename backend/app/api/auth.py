@@ -40,13 +40,10 @@ from app.security.sessions import (
     revoke_token,
 )
 from app.services import audit
+from app.services.client_ip import client_ip
 
 log = logging.getLogger("epicwing.auth")
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-
-def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
 
 
 def _set_session_cookie(response: Response, token: str) -> None:
@@ -68,7 +65,7 @@ def login(
     response: Response,
     db: Annotated[Session, Depends(get_db)],
 ) -> AuthResponse | TwoFactorChallenge:
-    ip = _client_ip(request)
+    ip = client_ip(request)
     email = body.email.strip().lower()
 
     # Lockout per IP and e-mail: strangers can only lock out their own IP this way, not the account
@@ -126,7 +123,7 @@ def logout(
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
     revoke_session(db, auth.session)
-    audit.record(db, "auth.logout", actor_id=auth.user.id, ip=_client_ip(request))
+    audit.record(db, "auth.logout", actor_id=auth.user.id, ip=client_ip(request))
     response.delete_cookie(SESSION_COOKIE, path="/")
 
 
@@ -149,7 +146,7 @@ def change_name(
         db,
         "auth.name_change",
         actor_id=auth.user.id,
-        ip=_client_ip(request),
+        ip=client_ip(request),
         details={"display_name": auth.user.display_name},
     )
     return UserOut.model_validate(auth.user)
@@ -162,7 +159,7 @@ def change_password(
     auth: CurrentAuth,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    ip = _client_ip(request)
+    ip = client_ip(request)
     key = str(auth.user.id)
 
     wait = password_change_limiter.retry_after(key)
@@ -198,7 +195,7 @@ def login_second_factor(
     response: Response,
     db: Annotated[Session, Depends(get_db)],
 ) -> AuthResponse:
-    ip = _client_ip(request)
+    ip = client_ip(request)
     wait = login_ip_limiter.retry_after(ip)
     if wait:
         raise HTTPException(
@@ -297,6 +294,6 @@ def end_session(
         db,
         "session.revoke",
         actor_id=auth.user.id,
-        ip=_client_ip(request),
+        ip=client_ip(request),
         details={"session_id": str(target.id)},
     )

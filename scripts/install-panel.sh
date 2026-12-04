@@ -61,6 +61,13 @@ Options (anything you leave out is asked interactively):
   --email <mail>         Get a Let's Encrypt certificate (DNS must point here and
                          port 80 must be reachable). Without it a self-signed
                          certificate is created and browsers show a warning.
+  --real-ip-from <list>  Comma separated addresses or networks of a proxy or CDN in
+                         front of nginx (for Cloudflare: 173.245.48.0/20,103.21.244.0/22
+                         and the rest of the published ranges). Without it the panel
+                         sees the address of the proxy, not of the user.
+  --real-ip-header <h>   Header the proxy sends the client address in. Default
+                         CF-Connecting-IP; also allowed: X-Forwarded-For, X-Real-IP,
+                         True-Client-IP.
 USAGE
 }
 
@@ -69,10 +76,30 @@ while [ "$#" -gt 0 ]; do
     --domain) need_value "$@"; DOMAIN="$2"; shift 2 ;;
     --admin-email) need_value "$@"; ADMIN_EMAIL="$2"; shift 2 ;;
     --email) need_value "$@"; LE_EMAIL="$2"; shift 2 ;;
+    --real-ip-from) need_value "$@"; REAL_IP_FROM="$2"; shift 2 ;;
+    --real-ip-header) need_value "$@"; REAL_IP_HEADER="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) die "Unknown option: $1" ;;
   esac
 done
+
+# Real client addresses behind a proxy or CDN (optional). Both values are checked here,
+# so nothing but addresses and one of the known header names can reach the nginx file.
+REAL_IP_FROM="${REAL_IP_FROM:-${EPICWING_REAL_IP_FROM:-}}"
+REAL_IP_HEADER="${REAL_IP_HEADER:-${EPICWING_REAL_IP_HEADER:-CF-Connecting-IP}}"
+REAL_IP_LIST=""
+if [ -n "$REAL_IP_FROM" ]; then
+  case "$REAL_IP_HEADER" in
+    CF-Connecting-IP|X-Forwarded-For|X-Real-IP|True-Client-IP) ;;
+    *) die "Unsupported header for --real-ip-header: $REAL_IP_HEADER. Use CF-Connecting-IP, X-Forwarded-For, X-Real-IP or True-Client-IP." ;;
+  esac
+  for cidr in ${REAL_IP_FROM//,/ }; do
+    case "$cidr" in
+      ""|*[!0-9a-fA-F:./]*) die "Not an address or network in --real-ip-from: $cidr" ;;
+    esac
+    REAL_IP_LIST="$REAL_IP_LIST $cidr"
+  done
+fi
 
 # --------------------------------------------------------------------------
 # Distribution / package manager abstraction
@@ -411,11 +438,24 @@ chmod 600 /etc/ssl/epicwing/key.pem
 
 info "Configuring nginx ($NGINX_CONF)"
 ensure_nginx_include
-cat > "$NGINX_CONF" <<'NGINX'
+{
+  cat <<'NGINX_HEAD'
 map $http_upgrade $epicwing_upgrade {
     default upgrade;
     ''      close;
 }
+NGINX_HEAD
+  if [ -n "$REAL_IP_LIST" ]; then
+    # Turn the header of the proxy back into the client address here, in nginx. The
+    # panel then sees the real client, so per-IP limits and the audit log stay correct
+    # instead of putting every user behind the CDN into one bucket.
+    info "Using real client addresses from $REAL_IP_HEADER" >&2
+    for cidr in $REAL_IP_LIST; do
+      printf 'set_real_ip_from %s;\n' "$cidr"
+    done
+    printf 'real_ip_header %s;\nreal_ip_recursive on;\n' "$REAL_IP_HEADER"
+  fi
+  cat <<'NGINX_MAIN'
 
 server {
     listen 80;
@@ -447,6 +487,13 @@ server {
         proxy_buffering off;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
+        # Same headers as the pages: nginx does not inherit add_header into a location
+        # that sets its own, so both blocks carry the full set.
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: wss:" always;
     }
 
     location / {
@@ -455,10 +502,12 @@ server {
         add_header X-Frame-Options "DENY" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: wss:" always;
         try_files $uri /index.html;
     }
 }
-NGINX
+NGINX_MAIN
+} > "$NGINX_CONF"
 sed -i "s/@DOMAIN@/$DOMAIN/g" "$NGINX_CONF"
 # Debian/Ubuntu: enable the site through the sites-enabled symlink.
 if [ -d /etc/nginx/sites-enabled ]; then

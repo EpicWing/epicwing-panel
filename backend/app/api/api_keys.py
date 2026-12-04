@@ -14,6 +14,7 @@ from app.models import ApiKey
 from app.security.apikeys import new_key
 from app.security.sessions import CurrentAuth
 from app.services import audit
+from app.services.client_ip import client_ip
 
 router = APIRouter(prefix="/api-keys", tags=["api-keys"])
 DbSession = Annotated[Session, Depends(get_db)]
@@ -42,10 +43,6 @@ class KeyOut(BaseModel):
 class KeyCreated(KeyOut):
     # Only in the response to the create call, never again.
     token: str
-
-
-def _ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
 
 
 @router.get("")
@@ -87,7 +84,7 @@ def create_key(body: KeyCreate, request: Request, auth: CurrentAuth, db: DbSessi
         db,
         "api_key.create",
         actor_id=auth.user.id,
-        ip=_ip(request),
+        ip=client_ip(request),
         details={"name": name, "read_only": body.read_only},
     )
     return KeyCreated(**KeyOut.model_validate(key).model_dump(), token=token)
@@ -102,5 +99,5 @@ def delete_key(key_id: uuid.UUID, request: Request, auth: CurrentAuth, db: DbSes
     db.delete(key)
     db.commit()
     audit.record(
-        db, "api_key.delete", actor_id=auth.user.id, ip=_ip(request), details={"name": name}
+        db, "api_key.delete", actor_id=auth.user.id, ip=client_ip(request), details={"name": name}
     )

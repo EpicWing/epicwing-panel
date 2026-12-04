@@ -67,6 +67,14 @@ sftp_reject_limiter = FailureLimiter(max_failures=10, window_seconds=900)
 enroll_limiter = FailureLimiter(max_failures=10, window_seconds=900)
 agent_auth_limiter = FailureLimiter(max_failures=10, window_seconds=900)
 totp_limiter = FailureLimiter(max_failures=5, window_seconds=900)
-reset_request_ip_limiter = FailureLimiter(max_failures=10, window_seconds=900)
+# Password reset. A request for an unknown or disabled address counts as a probe and
+# uses the first budget; a request that really sends mail uses the second one. Two
+# budgets keep a busy NAT address (many users, one public IP) from being blocked by
+# its own successful requests, while an attacker still cannot probe or send without
+# limit.
+reset_probe_ip_limiter = FailureLimiter(max_failures=10, window_seconds=900)
+reset_send_ip_limiter = FailureLimiter(max_failures=20, window_seconds=900)
+# Kept for callers and tests that still use the old name.
+reset_request_ip_limiter = reset_probe_ip_limiter
 reset_request_email_limiter = FailureLimiter(max_failures=3, window_seconds=900)
 reset_confirm_ip_limiter = FailureLimiter(max_failures=10, window_seconds=900)
