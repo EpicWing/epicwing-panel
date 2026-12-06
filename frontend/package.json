@@ -21,7 +21,7 @@
     "codemirror": "^6.0.2",
     "cronstrue": "^3.37.0",
     "vue": "^3.5.43",
-    "vue-i18n": "^11.4.2",
+    "vue-i18n": "^11.4.26",
     "vue-router": "^4.6.4"
   },
   "devDependencies": {
