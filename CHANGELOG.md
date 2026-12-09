@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### What's new
+
+- SCP: Secret Laboratory servers that ask "Do you accept the EULA?" in the console now show the same accept dialog as Minecraft. Accepting answers `yes` in the console, the server keeps running
+- Console input works while a server is starting, not only once it runs. Games that wait for an answer during start (like the SCP: SL EULA) can be answered by hand. Input stays locked while a server installs
+- The console keeps the connection state and the server state apart. A server that reports an error no longer looks like a lost connection, and a lost connection shows as closed instead of the last server state
+
 ### Security
 
 - A proxy or CDN in front of nginx no longer puts every user into one address: the panel installer can write `set_real_ip_from` and `real_ip_header` (`--real-ip-from`, `--real-ip-header`), so per-IP limits and the audit log see the real client. Directly behind nginx nothing changes. See `docs/INSTALL.md`

@@ -519,17 +519,20 @@ function sendCommand(): void {
   if (send(command.value)) command.value = "";
 }
 
-// Games that stop until a EULA or rules are accepted. One entry per game: how the
-// console message looks, which file to change and what to replace in it.
+// Games that wait until a EULA or rules are accepted. One entry per game: how the
+// console message looks and how to accept. Either the game stops and a line in a
+// file has to change (file, from, to), or it keeps running and waits for an answer
+// in the console (answer).
 interface AcceptRule {
   id: string;
   title: string;
   text: string;
   link?: string;
   detect: RegExp;
-  file: string;
-  from: RegExp;
-  to: string;
+  file?: string;
+  from?: RegExp;
+  to?: string;
+  answer?: string;
 }
 
 const ACCEPT_RULES: AcceptRule[] = [
@@ -543,6 +546,14 @@ const ACCEPT_RULES: AcceptRule[] = [
     from: /^eula\s*=\s*false/im,
     to: "eula=true",
   },
+  {
+    id: "scpsl-eula",
+    title: "SCP: Secret Laboratory EULA",
+    text: "This server waits until the SCP: Secret Laboratory EULA is accepted. By accepting, you agree to the EULA of Northwood Studios.",
+    link: "https://link.scpslgame.com/eula",
+    detect: /Do you accept the EULA\? \[yes\/no\]/i,
+    answer: "yes",
+  },
 ];
 
 const acceptDismissed = ref<string[]>([]);
@@ -553,16 +564,19 @@ const acceptError = ref("");
 
 const acceptRule = computed<AcceptRule | null>(() => {
   const state = server.value?.status;
-  if (!state || ["running", "starting", "installing", "new"].includes(state)) return null;
+  if (!state) return null;
+  const stopped = !["running", "starting", "installing", "new"].includes(state);
   const tail = lines.value
     .slice(-60)
     .map((line) => line.segments.map((segment) => segment.text).join(""))
     .join("\n");
   return (
-    ACCEPT_RULES.find(
-      (rule) =>
-        !acceptDismissed.value.includes(rule.id) && (rule.detect.test(tail) || acceptFromFile.value === rule.id),
-    ) ?? null
+    ACCEPT_RULES.find((rule) => {
+      if (acceptDismissed.value.includes(rule.id)) return false;
+      // Console answers only make sense while the game is up and asking.
+      if (rule.answer) return state === "starting" && rule.detect.test(tail);
+      return stopped && (rule.detect.test(tail) || acceptFromFile.value === rule.id);
+    }) ?? null
   );
 });
 
@@ -571,6 +585,15 @@ async function acceptAndStart(rule: AcceptRule): Promise<void> {
   acceptBusy.value = true;
   acceptError.value = "";
   try {
+    if (rule.answer) {
+      if (!send(rule.answer)) {
+        acceptError.value = "The console is not connected. Try again in a moment.";
+        return;
+      }
+      acceptDismissed.value.push(rule.id);
+      return;
+    }
+    if (!rule.file || !rule.from || rule.to === undefined) return;
     const base = `/servers/${server.value.id}/files`;
     const chunk = await api<{ data: string }>(
       `${base}/content?path=${encodeURIComponent(rule.file)}&offset=0&length=8192`,
@@ -605,6 +628,7 @@ async function checkAcceptFiles(): Promise<void> {
   acceptFromFile.value = null;
   if (!current || !["offline", "error"].includes(current.status)) return;
   for (const rule of ACCEPT_RULES) {
+    if (!rule.file || !rule.from) continue;
     try {
       const chunk = await api<{ data: string }>(
         `/servers/${current.id}/files/content?path=${encodeURIComponent(rule.file)}&offset=0&length=8192`,
@@ -762,7 +786,7 @@ onMounted(async () => {
             <p v-if="acceptError" class="mt-3 text-sm text-bad">{{ acceptError }}</p>
             <div class="mt-6 flex justify-end gap-3">
               <button class="rounded-lg border border-ink-700 px-4 py-2 text-sm text-ink-200 transition hover:bg-ink-800" @click="acceptDismissed.push(acceptRule.id)">Not now</button>
-              <button class="rounded-lg bg-accent-500 px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-accent-400 disabled:opacity-50" :disabled="acceptBusy" @click="acceptAndStart(acceptRule)">{{ acceptBusy ? "Saving…" : "Accept and start" }}</button>
+              <button class="rounded-lg bg-accent-500 px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-accent-400 disabled:opacity-50" :disabled="acceptBusy" @click="acceptAndStart(acceptRule)">{{ acceptBusy ? "Saving…" : acceptRule.answer ? "Accept" : "Accept and start" }}</button>
             </div>
           </div>
         </div>
@@ -790,8 +814,8 @@ onMounted(async () => {
           <p v-if="shownError()" class="border-t border-bad/30 bg-bad/10 px-4 py-2 text-xs text-bad">{{ shownError() }}</p>
           <details v-if="errorTechnical" class="border-t border-bad/30 bg-bad/10 px-4 py-2 text-xs text-bad"><summary class="cursor-pointer select-none">Technical details (visible to admins only)</summary><pre class="mt-2 whitespace-pre-wrap break-all font-mono">{{ errorTechnical }}</pre></details>
           <form class="flex gap-2 border-t border-ink-700 p-3" @submit.prevent="sendCommand">
-            <input v-model="command" class="min-w-0 flex-1 rounded-md border border-ink-700 bg-ink-950 px-3 py-2 font-mono text-sm outline-none focus:border-accent-500" :placeholder="server.status === 'installing' ? 'Installing… input is possible once the server is running' : 'Enter a command…'" :disabled="connection !== 'connected' && connection !== 'running'" autocomplete="off" />
-            <button class="rounded-md bg-accent-500 px-4 py-2 text-sm font-semibold text-ink-950 disabled:opacity-50" :disabled="!command.trim() || (connection !== 'connected' && connection !== 'running')">Send</button>
+            <input v-model="command" class="min-w-0 flex-1 rounded-md border border-ink-700 bg-ink-950 px-3 py-2 font-mono text-sm outline-none focus:border-accent-500" :placeholder="server.status === 'installing' ? 'Installing… input is possible once the server is running' : 'Enter a command…'" :disabled="connection !== 'connected' || server.status === 'installing'" autocomplete="off" />
+            <button class="rounded-md bg-accent-500 px-4 py-2 text-sm font-semibold text-ink-950 disabled:opacity-50" :disabled="!command.trim() || connection !== 'connected' || server.status === 'installing'">Send</button>
           </form>
         </section>
 

@@ -14,7 +14,7 @@ const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
 
 const command = ref("");
-const { lines, status, error, connect, send, close: closeSocket } = useServerConsole();
+const { lines, status, serverStatus, error, connect, send, close: closeSocket } = useServerConsole();
 
 function submit(): void {
   if (send(command.value)) command.value = "";
@@ -35,7 +35,7 @@ onMounted(() => void connect(props.serverId));
         <div class="min-w-0">
           <h2 class="truncate font-semibold">{{ props.serverName }}</h2>
           <p class="mt-1 text-xs text-ink-400">
-            {{ t("console.title") }} · {{ status }}
+            {{ t("console.title") }} · {{ status === "connected" ? serverStatus || status : status }}
           </p>
         </div>
         <button class="rounded-md border border-ink-700 px-3 py-1.5 text-sm text-ink-300 hover:text-ink-100" @click="close">
@@ -52,10 +52,10 @@ onMounted(() => void connect(props.serverId));
           v-model="command"
           class="min-w-0 flex-1 rounded-md border border-ink-700 bg-ink-950 px-3 py-2 font-mono text-sm outline-none focus:border-accent-500"
           :placeholder="t('console.placeholder')"
-          :disabled="status !== 'connected' && status !== 'running'"
+          :disabled="status !== 'connected' || serverStatus === 'installing'"
           autocomplete="off"
         />
-        <button class="rounded-md bg-accent-500 px-4 py-2 text-sm font-semibold text-ink-950 hover:bg-accent-400 disabled:opacity-50" :disabled="!command.trim() || (status !== 'connected' && status !== 'running')">
+        <button class="rounded-md bg-accent-500 px-4 py-2 text-sm font-semibold text-ink-950 hover:bg-accent-400 disabled:opacity-50" :disabled="!command.trim() || status !== 'connected' || serverStatus === 'installing'">
           {{ t("console.send") }}
         </button>
       </form>

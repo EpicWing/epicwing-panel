@@ -23,7 +23,11 @@ export function useServerConsole(options: Options = {}) {
   const { t } = useI18n();
   const buffer = new AnsiBuffer(options.maxLines);
   const lines = shallowRef<ConsoleLine[]>(buffer.lines.slice());
+  // State of the websocket only. The server's own status (starting, running, ...)
+  // comes as status frames and is kept apart: a server can wait for console input
+  // while it is still starting, e.g. a EULA prompt, so input must not depend on it.
   const status = ref("connecting");
+  const serverStatus = ref("");
   const error = ref("");
   let socket: WebSocket | null = null;
   let frameRequest = 0;
@@ -54,7 +58,7 @@ export function useServerConsole(options: Options = {}) {
     if (frame.type === "output" && frame.data) {
       write(frame.data);
     } else if (frame.type === "status" && frame.status) {
-      status.value = frame.status;
+      serverStatus.value = frame.status;
     } else if (frame.type === "clear") {
       clear();
     } else if (frame.type === "error") {
@@ -121,5 +125,5 @@ export function useServerConsole(options: Options = {}) {
     close();
   });
 
-  return { lines, status, error, connect, send, clear, close };
+  return { lines, status, serverStatus, error, connect, send, clear, close };
 }
