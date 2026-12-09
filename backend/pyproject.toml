@@ -1,6 +1,6 @@
 [project]
 name = "epicwing-backend"
-version = "0.4.0b0"
+version = "0.5.0b0"
 requires-python = ">=3.11"
 dependencies = [
     # 0.166 is the first release that works with opentelemetry-api 1.46.

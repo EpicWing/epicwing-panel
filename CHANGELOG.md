@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0-beta (2026-12-09)
 
 ### What's new
 
@@ -18,6 +18,7 @@
 - The client address is resolved in one function instead of five copies, so the rule cannot drift between modules
 - The panel gets its own service user `epicwing-panel` on new installations. Before, it shared the user `epicwing` with the agent, which is in the docker group, so on a machine that is panel and node at once the panel had Docker rights and could write the agent binary. Only `/opt/epicwing/backend` belongs to the panel user
 - `install.sh update panel` runs pip, python and alembic of the panel's virtual environment as the panel user instead of root. It takes the user from the owner of `/opt/epicwing/backend`, so older installations keep `epicwing` and installations moved by hand to another user keep theirs
+- Frontend: vue-i18n and @intlify 11.4.26 with a security fix
 
 ### Also
 
@@ -26,6 +27,28 @@
 - Agent: golang.org/x/crypto 0.61, x/sys 0.51, pkg/sftp 1.13.13 and coder/websocket 1.8.16
 - Frontend: Vue 3.5.47, Vite 8.4, Tailwind 4.3.5, vue-tsc 3.4 and the other packages within their current major version
 - `docs/INSTALL.md` explains why the backend must run as one process, and `docs/SECURITY-REVIEW-2026-12.md` records the review, its findings and the open points
+
+### Update
+
+Panel (makes a database backup first). This release has no database migration.
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update panel
+```
+
+The agent only has newer libraries. Updating the nodes is recommended, older agents keep working with this panel.
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update node
+```
+
+### New install
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) panel
+```
+
+Use a domain name for the panel, not an IP address, and give an e-mail for Let's Encrypt when the installer asks. Nodes need this to connect.
 
 ## 0.4.0-beta (2026-12-02)
 
