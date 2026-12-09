@@ -21,6 +21,9 @@
 ### Also
 
 - `backend/requirements.lock` pins the packages of a verified run; the installer still installs from `pyproject.toml`
+- Backend: needs fastapi 0.166 or newer. The cap on opentelemetry-api is gone, 0.166 works with 1.46. The lock file now has fastapi 0.166, SQLAlchemy 2.1.10, psycopg 3.3.10 and uvicorn 0.56
+- Agent: golang.org/x/crypto 0.61, x/sys 0.51, pkg/sftp 1.13.13 and coder/websocket 1.8.16
+- Frontend: Vue 3.5.47, Vite 8.4, Tailwind 4.3.5, vue-tsc 3.4 and the other packages within their current major version
 - `docs/INSTALL.md` explains why the backend must run as one process, and `docs/SECURITY-REVIEW-2026-12.md` records the review, its findings and the open points
 
 ## 0.4.0-beta (2026-12-02)
