@@ -18,7 +18,7 @@
 - The client address is resolved in one function instead of five copies, so the rule cannot drift between modules
 - The panel gets its own service user `epicwing-panel` on new installations. Before, it shared the user `epicwing` with the agent, which is in the docker group, so on a machine that is panel and node at once the panel had Docker rights and could write the agent binary. Only `/opt/epicwing/backend` belongs to the panel user
 - `install.sh update panel` runs pip, python and alembic of the panel's virtual environment as the panel user instead of root. It takes the user from the owner of `/opt/epicwing/backend`, so older installations keep `epicwing` and installations moved by hand to another user keep theirs
-- Frontend: vue-i18n and @intlify 11.4.26 with a security fix
+- Frontend: `vue-i18n` and `@intlify/*` 11.4.26 with a security fix
 
 ### Also
 
