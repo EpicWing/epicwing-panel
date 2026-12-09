@@ -15,6 +15,8 @@
 - `/api/` answers now carry HSTS, `X-Frame-Options`, `X-Content-Type-Options` and `Referrer-Policy` as well, and the panel ships a Content-Security-Policy
 - The panel writes a warning to its log when `EPICWING_ENCRYPTION_KEY` is shorter than 32 characters (it protects the stored SMTP, database and two-factor secrets)
 - The client address is resolved in one function instead of five copies, so the rule cannot drift between modules
+- The panel gets its own service user `epicwing-panel` on new installations. Before, it shared the user `epicwing` with the agent, which is in the docker group, so on a machine that is panel and node at once the panel had Docker rights and could write the agent binary. Only `/opt/epicwing/backend` belongs to the panel user
+- `install.sh update panel` runs pip, python and alembic of the panel's virtual environment as the panel user instead of root. It takes the user from the owner of `/opt/epicwing/backend`, so older installations keep `epicwing` and installations moved by hand to another user keep theirs
 
 ### Also
 
