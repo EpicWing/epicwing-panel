@@ -121,8 +121,8 @@ def test_catalog_needs_login():
     assert TestClient(app).get("/api/marketplace").status_code == 401
 
 
-def test_catalog_is_empty_without_registries(client, headers, monkeypatch):
-    monkeypatch.delenv(mp.ENV_NAME, raising=False)
+def test_catalog_is_empty_when_turned_off(client, headers, monkeypatch):
+    monkeypatch.setenv(mp.ENV_NAME, "off")
     body = client.get("/api/marketplace", headers=headers).json()
     assert body["registries"] == []
     assert body["packages"] == []

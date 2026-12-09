@@ -90,7 +90,10 @@ def put_index(files, packages, version=2):
 
 def test_registries_come_from_the_environment(monkeypatch):
     monkeypatch.delenv(mp.ENV_NAME, raising=False)
-    assert mp.registries() == []
+    assert mp.registries() == [mp.DEFAULT_REGISTRY]
+    for off in ["", "  ", "off", "OFF"]:
+        monkeypatch.setenv(mp.ENV_NAME, off)
+        assert mp.registries() == []
     monkeypatch.setenv(mp.ENV_NAME, "EpicWing/marketplace, bad, ../x/y, other/repo")
     assert mp.registries() == ["EpicWing/marketplace", "other/repo"]
 

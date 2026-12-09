@@ -6,6 +6,7 @@
 
 - SCP: Secret Laboratory servers that ask "Do you accept the EULA?" in the console now show the same accept dialog as Minecraft. Accepting answers `yes` in the console, the server keeps running
 - Console input works while a server is starting, not only once it runs. Games that wait for an answer during start (like the SCP: SL EULA) can be answered by hand. Input stays locked while a server installs
+- Marketplace works on a new panel without extra setup: when `EPICWING_MARKETPLACE_REGISTRIES` is not set, the official catalog `EpicWing/epicwing-catalog` is used. Set it to `off` or leave it empty to turn the marketplace off, or to `owner/repository` (comma separated) for other catalogs. Panels that already set it keep their value
 - The console keeps the connection state and the server state apart. A server that reports an error no longer looks like a lost connection, and a lost connection shows as closed instead of the last server state
 
 ### Security

@@ -581,11 +581,11 @@ onBeforeUnmount(() => {
             <path v-for="d in ICONS.box" :key="d" :d="d" />
           </svg>
         </div>
-        <p class="mt-4 text-base font-semibold text-ink-100">No catalog yet</p>
+        <p class="mt-4 text-base font-semibold text-ink-100">The marketplace is turned off</p>
         <p class="mx-auto mt-2 max-w-md text-sm text-ink-400">
-          Allow a catalog in the panel settings with
-          <span class="font-mono text-accent-300">EPICWING_MARKETPLACE_REGISTRIES=owner/repository</span>
-          and restart the panel.
+          To use it, remove <span class="font-mono text-accent-300">EPICWING_MARKETPLACE_REGISTRIES</span>
+          from the panel settings for the official catalog, or set it to
+          <span class="font-mono text-accent-300">owner/repository</span>, then restart the panel.
         </p>
       </div>
 

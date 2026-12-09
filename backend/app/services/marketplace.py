@@ -2,6 +2,8 @@
 
 Only raw.githubusercontent.com is contacted, and only for repositories the admin
 allowed in EPICWING_MARKETPLACE_REGISTRIES (comma separated owner/name list).
+Without that setting the official EpicWing catalog is used; an empty value or
+"off" turns the marketplace off.
 The catalog (index.json) carries everything the list needs, so browsing never
 loads single packages. A manifest is fetched only for one package, when it is
 previewed or installed, and is checked against the checksum from the catalog.
@@ -30,6 +32,7 @@ TIMEOUT_SECONDS = 10
 INDEX_TIMEOUT_SECONDS = 30
 CACHE_SECONDS = 15 * 60
 ENV_NAME = "EPICWING_MARKETPLACE_REGISTRIES"
+DEFAULT_REGISTRY = "EpicWing/epicwing-catalog"
 REGISTRY_REF = "main"
 
 _cache: dict[str, tuple[float, list[IndexEntry]]] = {}
@@ -41,8 +44,16 @@ class MarketplaceError(Exception):
 
 
 def registries() -> list[str]:
-    """The catalogs the admin allowed. Invalid entries are skipped."""
-    found = [part.strip() for part in os.environ.get(ENV_NAME, "").split(",")]
+    """The catalogs the admin allowed. Invalid entries are skipped.
+
+    Unset means the official catalog, so a new panel has templates right away.
+    """
+    value = os.environ.get(ENV_NAME)
+    if value is None:
+        return [DEFAULT_REGISTRY]
+    if value.strip().lower() == "off":
+        return []
+    found = [part.strip() for part in value.split(",")]
     return [repo for repo in found if repo and valid_repo(repo)]
 
 
