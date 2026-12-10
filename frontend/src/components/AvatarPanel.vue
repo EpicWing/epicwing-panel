@@ -16,10 +16,11 @@ const name = ref(auth.state.user?.display_name ?? "");
 const nameBusy = ref(false);
 const nameDone = ref("");
 
+// Phones get 44px touch targets; the compact desktop sizes return from sm up.
 const ghostClass =
-  "rounded-md border border-ink-700 px-3 py-1.5 text-xs text-ink-300 transition hover:border-accent-500 disabled:opacity-40";
+  "min-h-11 rounded-md border border-ink-700 px-3 py-2 text-sm text-ink-300 transition hover:border-accent-500 disabled:opacity-40 sm:min-h-0 sm:py-1.5 sm:text-xs";
 const primaryClass =
-  "rounded-lg bg-accent-500 px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-accent-400 disabled:opacity-60";
+  "min-h-11 rounded-lg bg-accent-500 px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-accent-400 disabled:opacity-60 sm:min-h-0";
 
 function message(e: unknown): string {
   return e instanceof ApiError ? e.message : "Could not reach the server.";
@@ -84,7 +85,7 @@ async function remove() {
 </script>
 
 <template>
-  <section class="space-y-4 rounded-xl border border-ink-700 bg-ink-900 p-6">
+  <section class="space-y-4 rounded-xl border border-ink-700 bg-ink-900 p-5 sm:p-6">
     <div>
       <h2 class="text-lg font-semibold">Profile</h2>
       <p class="mt-1 text-sm text-ink-400">{{ auth.state.user?.email }}</p>
@@ -98,7 +99,7 @@ async function remove() {
           maxlength="48"
           autocomplete="nickname"
           placeholder="Shown instead of your email address"
-          class="w-full rounded-lg border border-ink-700 bg-ink-950 px-3 py-2 text-sm text-ink-100"
+          class="min-h-11 w-full rounded-lg border border-ink-700 bg-ink-950 px-3 py-2 text-base text-ink-100 sm:min-h-0 sm:text-sm"
           @keydown.enter.prevent="saveName"
         />
         <button type="button" :class="primaryClass" :disabled="nameBusy" @click="saveName">Save</button>

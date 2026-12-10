@@ -114,8 +114,8 @@ async function copyAddress() {
     class="group/card relative cursor-pointer overflow-hidden rounded-2xl border border-ink-700 bg-ink-800 transition duration-200 hover:border-ink-600 hover:shadow-lg hover:shadow-black/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/50 motion-safe:hover:-translate-y-0.5"
     :class="
       layout === 'list'
-        ? 'flex flex-wrap items-center justify-between gap-x-10 gap-y-4 px-5 py-4'
-        : 'p-5'
+        ? 'flex flex-wrap items-center justify-between gap-x-10 gap-y-4 px-4 py-4 sm:px-5'
+        : 'p-4 sm:p-5'
     "
     role="button"
     tabindex="0"
@@ -191,7 +191,7 @@ async function copyAddress() {
 
       <button
         type="button"
-        class="group/addr mt-3 flex w-full items-center justify-between gap-3 rounded-lg border border-ink-700/70 bg-ink-950/60 px-3 py-2 text-left transition hover:border-ink-600 hover:bg-ink-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/50"
+        class="group/addr mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-ink-700/70 bg-ink-950/60 px-3 py-2 text-left transition sm:min-h-0 hover:border-ink-600 hover:bg-ink-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/50"
         :title="t('servers.connectWith')"
         :aria-label="`${t('servers.connectWith')}: ${server.address}`"
         @click.stop="copyAddress"
@@ -236,8 +236,8 @@ async function copyAddress() {
       class="relative"
       :class="
         layout === 'list'
-          ? 'grid w-full grid-cols-3 gap-5 sm:w-[24rem] sm:flex-none'
-          : 'mt-4 grid grid-cols-3 gap-4'
+          ? 'grid w-full grid-cols-3 gap-3 sm:w-[24rem] sm:flex-none sm:gap-5'
+          : 'mt-4 grid grid-cols-3 gap-3 sm:gap-4'
       "
     >
       <div v-for="stat in stats" :key="stat.key" class="min-w-0">

@@ -15,7 +15,7 @@ const options = computed<{ value: ThemeChoice; label: string }[]>(() => [
 </script>
 
 <template>
-  <section class="rounded-xl border border-ink-700 bg-ink-900 p-6">
+  <section class="rounded-xl border border-ink-700 bg-ink-900 p-5 sm:p-6">
     <h2 class="text-base font-semibold">{{ t("appearance.title") }}</h2>
     <p class="mt-1 text-sm text-ink-400">{{ t("appearance.hint") }}</p>
     <div class="mt-4 grid grid-cols-3 gap-2" role="radiogroup" :aria-label="t('appearance.title')">
@@ -25,7 +25,7 @@ const options = computed<{ value: ThemeChoice; label: string }[]>(() => [
         type="button"
         role="radio"
         :aria-checked="choice === o.value"
-        class="rounded-md border px-3 py-2 text-sm"
+        class="min-h-11 rounded-md border px-2 py-2 text-sm sm:min-h-0 sm:px-3"
         :class="
           choice === o.value
             ? 'border-accent-500 bg-accent-500/15 text-ink-100'

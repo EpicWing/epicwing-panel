@@ -84,7 +84,7 @@ onMounted(load);
 </script>
 
 <template>
-  <section class="rounded-xl border border-ink-700 bg-ink-900 p-6">
+  <section class="rounded-xl border border-ink-700 bg-ink-900 p-5 sm:p-6">
     <h2 class="text-lg font-semibold">Active sessions</h2>
     <p class="mt-1 text-sm text-ink-400">Devices that are signed in to your account right now.</p>
 
@@ -115,7 +115,7 @@ onMounted(load);
         </div>
         <button
           v-if="!row.current"
-          class="shrink-0 rounded-md border border-ink-700 px-3 py-1.5 text-xs text-ink-300 transition hover:border-ink-600 hover:text-ink-100 disabled:opacity-50"
+          class="min-h-11 shrink-0 rounded-md border border-ink-700 px-3 py-2 text-sm text-ink-300 transition hover:border-ink-600 hover:text-ink-100 disabled:opacity-50 sm:min-h-0 sm:py-1.5 sm:text-xs"
           :disabled="busyId === row.id"
           @click="end(row)"
         >

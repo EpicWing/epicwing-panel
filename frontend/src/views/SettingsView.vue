@@ -20,8 +20,9 @@ const error = ref("");
 const done = ref(false);
 const busy = ref(false);
 
+// 16px on phones: iOS Safari zooms into the page when a smaller input gets focus.
 const inputClass =
-  "w-full rounded-md border border-ink-700 bg-ink-950 px-3 py-2 text-sm outline-none transition focus:border-accent-500";
+  "min-h-11 w-full rounded-md border border-ink-700 bg-ink-950 px-3 py-2 text-base outline-none transition focus:border-accent-500 sm:min-h-0 sm:text-sm";
 
 async function submit() {
   error.value = "";
@@ -60,7 +61,7 @@ async function submit() {
     <div class="space-y-6">
     <AvatarPanel />
     <ThemePanel />
-    <section class="rounded-xl border border-ink-700 bg-ink-900 p-6">
+    <section class="rounded-xl border border-ink-700 bg-ink-900 p-5 sm:p-6">
       <h2 class="text-lg font-semibold">{{ t("settings.passwordTitle") }}</h2>
       <p class="mt-1 text-sm text-ink-400">{{ t("settings.passwordBody", { min: MIN_LENGTH }) }}</p>
 
@@ -123,7 +124,7 @@ async function submit() {
         <button
           type="submit"
           :disabled="busy"
-          class="rounded-md bg-accent-500 px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-accent-400 disabled:opacity-60"
+          class="min-h-11 w-full rounded-md bg-accent-500 px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-accent-400 disabled:opacity-60 sm:w-auto sm:min-h-0"
         >
           {{ busy ? t("settings.submitting") : t("settings.submit") }}
         </button>

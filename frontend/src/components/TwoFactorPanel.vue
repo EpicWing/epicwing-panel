@@ -34,14 +34,15 @@ const error = ref("");
 const busy = ref(false);
 const copied = ref(false);
 
+// Phones get 16px inputs (no iOS zoom on focus) and 44px buttons; desktop sizes return from sm up.
 const inputClass =
-  "w-full rounded-md border border-ink-700 bg-ink-950 px-3 py-2 text-sm outline-none transition focus:border-accent-500";
+  "min-h-11 w-full rounded-md border border-ink-700 bg-ink-950 px-3 py-2 text-base outline-none transition focus:border-accent-500 sm:min-h-0 sm:text-sm";
 const primaryClass =
-  "rounded-md bg-accent-500 px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-accent-400 disabled:opacity-60";
+  "min-h-11 rounded-md bg-accent-500 px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-accent-400 disabled:opacity-60 sm:min-h-0";
 const secondaryClass =
-  "rounded-md border border-ink-700 px-4 py-2 text-sm text-ink-300 transition hover:border-accent-500 disabled:opacity-60";
+  "min-h-11 rounded-md border border-ink-700 px-4 py-2 text-sm text-ink-300 transition hover:border-accent-500 disabled:opacity-60 sm:min-h-0";
 const dangerClass =
-  "rounded-md border border-bad/40 px-4 py-2 text-sm text-bad transition hover:bg-bad/10 disabled:opacity-60";
+  "min-h-11 rounded-md border border-bad/40 px-4 py-2 text-sm text-bad transition hover:bg-bad/10 disabled:opacity-60 sm:min-h-0";
 
 // An SVG inside <img> can never run scripts.
 const qrSrc = computed(() =>
@@ -144,7 +145,7 @@ onMounted(load);
 </script>
 
 <template>
-  <section class="rounded-xl border border-ink-700 bg-ink-900 p-6">
+  <section class="rounded-xl border border-ink-700 bg-ink-900 p-5 sm:p-6">
     <h2 class="text-lg font-semibold">{{ t("twoFactor.title") }}</h2>
     <p class="mt-1 text-sm text-ink-400">{{ t("twoFactor.body") }}</p>
 
@@ -211,7 +212,7 @@ onMounted(load);
             :class="inputClass"
           />
         </div>
-        <div class="flex gap-3">
+        <div class="flex flex-col gap-3 sm:flex-row">
           <button type="submit" :disabled="busy" :class="primaryClass">
             {{ t("twoFactor.continue") }}
           </button>
@@ -248,7 +249,7 @@ onMounted(load);
             :class="inputClass"
           />
         </div>
-        <div class="flex gap-3">
+        <div class="flex flex-col gap-3 sm:flex-row">
           <button type="submit" :disabled="busy" :class="primaryClass">
             {{ t("twoFactor.confirm") }}
           </button>
@@ -314,7 +315,7 @@ onMounted(load);
             :class="inputClass"
           />
         </div>
-        <div class="flex gap-3">
+        <div class="flex flex-col gap-3 sm:flex-row">
           <button
             type="submit"
             :disabled="busy"

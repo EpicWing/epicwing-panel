@@ -135,17 +135,18 @@ onBeforeUnmount(() => {
 <template>
   <AppLayout wide :title="t('servers.title')">
     <template #actions>
+      <!-- Phones get 44px touch targets; the compact desktop sizes return from sm up. -->
       <div class="flex items-center gap-2">
         <button
           v-if="demoAllowed"
-          class="rounded-md border border-ink-700 px-3 py-1.5 text-xs text-ink-300 transition hover:border-ink-600 hover:text-ink-100"
+          class="min-h-11 rounded-md border border-ink-700 px-3 py-2.5 text-sm text-ink-300 transition hover:border-ink-600 hover:text-ink-100 sm:min-h-0 sm:py-1.5 sm:text-xs"
           @click="showDemo = !showDemo"
         >
           {{ showDemo ? t("servers.hideDemo") : t("servers.showDemo") }}
         </button>
         <div class="flex overflow-hidden rounded-md border border-ink-700">
           <button
-            class="px-2.5 py-1.5 transition"
+            class="flex h-11 w-11 items-center justify-center transition sm:h-auto sm:w-auto sm:px-2.5 sm:py-1.5"
             :class="toggleClass(layout === 'grid')"
             :title="t('servers.viewGrid')"
             :aria-label="t('servers.viewGrid')"
@@ -159,7 +160,7 @@ onBeforeUnmount(() => {
             </svg>
           </button>
           <button
-            class="border-l border-ink-700 px-2.5 py-1.5 transition"
+            class="flex h-11 w-11 items-center justify-center border-l border-ink-700 transition sm:h-auto sm:w-auto sm:px-2.5 sm:py-1.5"
             :class="toggleClass(layout === 'list')"
             :title="t('servers.viewList')"
             :aria-label="t('servers.viewList')"
@@ -203,7 +204,7 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <div v-else-if="loaded && !loadError" class="rounded-lg border border-dashed border-ink-700 px-6 py-14 text-center">
+    <div v-else-if="loaded && !loadError" class="rounded-lg border border-dashed border-ink-700 px-5 py-10 text-center sm:px-6 sm:py-14">
       <p class="font-medium">{{ t("servers.emptyTitle") }}</p>
       <p class="mx-auto mt-1 max-w-md text-sm text-ink-400">{{ t("servers.emptyBody") }}</p>
       <p v-if="nodeCount !== null" class="mt-4 font-mono text-xs text-ink-400">
