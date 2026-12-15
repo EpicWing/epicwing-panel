@@ -307,6 +307,22 @@ echo "Address: $(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF
         Warn 'Restart Windows, then run the same command again.'
         return
     }
+    # WSL 2 runs a small virtual machine. Without the Virtual Machine Platform the
+    # distribution cannot start (HCS_E_HYPERV_NOT_INSTALLED).
+    $vmp = Get-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform -ErrorAction SilentlyContinue
+    if ($vmp -and $vmp.State -ne 'Enabled') {
+        Say 'Turning on the Windows feature Virtual Machine Platform'
+        $result = Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform -All -NoRestart
+        if ($result.RestartNeeded -or $vmp.State -eq 'Disabled') {
+            Warn 'Restart Windows, then run the same command again.'
+            return
+        }
+    }
+    $firmware = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
+    $hypervisor = (Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue).HypervisorPresent
+    if ($firmware -and -not $hypervisor -and -not $firmware.VirtualizationFirmwareEnabled) {
+        throw 'Virtualization is turned off in the BIOS or UEFI of this computer. Turn on Intel VT-x or AMD SVM there (often under CPU or Advanced), then run the command again.'
+    }
     $versionText = (Wsl --version).Text
     $current = if ($versionText -match '(\d+\.\d+\.\d+)') { [version]$Matches[1] } else { [version]'0.0.0' }
     if ($current -lt $MinWsl) {
