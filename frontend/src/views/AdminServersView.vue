@@ -34,6 +34,7 @@ interface ServerItem {
 interface NodeItem {
   id: string;
   name: string;
+  platform?: string;
 }
 
 interface EggVariable {
@@ -128,6 +129,12 @@ const dots: Record<string, string> = {
 let timer: number | undefined;
 
 const selectedEgg = computed(() => eggs.value.find((e) => e.id === form.value.eggId));
+// Windows nodes run only Windows eggs (epicwing/windows:...), Linux nodes only the others.
+const selectedNode = computed(() => nodes.value.find((n) => n.id === form.value.nodeId));
+const fittingEggs = computed(() => {
+  const windows = selectedNode.value?.platform === "windows";
+  return eggs.value.filter((e) => e.docker_image.startsWith("epicwing/windows:") === windows);
+});
 const extraOptions = computed(() =>
   free.value.filter((a) => a.id !== form.value.allocationId),
 );
@@ -204,6 +211,10 @@ function onEggChange() {
 }
 
 async function onNodeChange() {
+  if (!fittingEggs.value.some((e) => e.id === form.value.eggId)) {
+    form.value.eggId = fittingEggs.value[0]?.id ?? "";
+    onEggChange();
+  }
   free.value = [];
   form.value.allocationId = "";
   form.value.extraIds = [];
@@ -234,7 +245,7 @@ async function openForm() {
   }
   form.value = emptyForm();
   form.value.nodeId = nodes.value[0]?.id ?? "";
-  form.value.eggId = eggs.value[0]?.id ?? "";
+  form.value.eggId = fittingEggs.value[0]?.id ?? "";
   onEggChange();
   await onNodeChange();
   autoInstall.value = true;
@@ -436,14 +447,21 @@ onUnmounted(() => window.clearInterval(timer));
           :class="inputClass"
           @change="onNodeChange"
         >
-          <option v-for="n in nodes" :key="n.id" :value="n.id">{{ n.name }}</option>
+          <option v-for="n in nodes" :key="n.id" :value="n.id">
+            {{ n.platform === "windows" ? `${n.name} (Windows)` : n.name }}
+          </option>
         </select>
       </div>
       <div>
         <label for="s-egg" class="mb-1.5 block text-sm text-ink-300">{{ t("adminServers.egg") }}</label>
         <select id="s-egg" v-model="form.eggId" required :class="inputClass" @change="onEggChange">
-          <option v-for="e in eggs" :key="e.id" :value="e.id">{{ e.nest_name }} / {{ e.name }}</option>
+          <option v-for="e in fittingEggs" :key="e.id" :value="e.id">
+            {{ e.nest_name }} / {{ e.name }}
+          </option>
         </select>
+        <p v-if="fittingEggs.length === 0" class="mt-1.5 text-xs text-ink-400">
+          {{ t(selectedNode?.platform === "windows" ? "adminServers.noWindowsEggs" : "adminServers.noLinuxEggs") }}
+        </p>
       </div>
       <div>
         <label for="s-alloc" class="mb-1.5 block text-sm text-ink-300">

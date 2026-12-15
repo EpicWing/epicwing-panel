@@ -31,6 +31,7 @@ interface NodeDetail {
   ram_limit_mb: number | null;
   disk_limit_mb: number | null;
   agent_version: string | null;
+  platform?: string;
   port_range_start: number;
   port_range_end: number;
   connected: boolean;
@@ -377,7 +378,10 @@ onUnmounted(() => window.clearInterval(timer));
             <p class="text-xs uppercase tracking-wider text-ink-400">
               {{ t("nodeDetail.agentVersion") }}
             </p>
-            <p class="mt-1 font-mono text-sm">{{ node.agent_version ?? "–" }}</p>
+            <p class="mt-1 font-mono text-sm">
+              {{ node.agent_version ?? "–" }}
+              <span v-if="node.platform === 'windows'" class="ml-1 font-sans text-ink-400">· Windows</span>
+            </p>
           </div>
           <div>
             <p class="text-xs uppercase tracking-wider text-ink-400">

@@ -235,6 +235,8 @@ export default {
     description: "Description (optional)",
     node: "Node",
     egg: "Egg",
+    noWindowsEggs: "No Windows egg yet. Windows nodes run eggs with an epicwing/windows image, the marketplace has some.",
+    noLinuxEggs: "No egg for Linux nodes yet. Install one from the marketplace.",
     allocation: "Port",
     noAllocation: "This node has no free allocation. Add one on the node page.",
     extraAllocations: "Additional ports (optional)",
