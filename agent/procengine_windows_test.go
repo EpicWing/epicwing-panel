@@ -65,6 +65,12 @@ func waitLog(t *testing.T, e *procEngine, name, text string, limit time.Duration
 		if strings.Contains(string(out), text) {
 			return string(out)
 		}
+		e.mu.Lock()
+		exited := s.status == "exited"
+		e.mu.Unlock()
+		if exited {
+			break
+		}
 		time.Sleep(200 * time.Millisecond)
 	}
 	e.mu.Lock()
@@ -293,7 +299,7 @@ func testMinecraftEgg(t *testing.T, file string, port int) {
 		Done string `json:"done"`
 	}
 	_ = json.Unmarshal([]byte(egg.Config.Startup), &done)
-	runEgg(t, e, m, "mc", egg, "epicwing/windows:java21", port, minecraftPrepare(port))
+	runEgg(t, e, m, "mc", egg, "epicwing/windows:java25", port, minecraftPrepare(port))
 	out := waitLog(t, e, "mc", done.Done, 6*time.Minute)
 	if !strings.Contains(out, "-XX:MaxRAM=2048m") {
 		t.Errorf("JAVA_TOOL_OPTIONS with MaxRAM missing:\n%s", out)

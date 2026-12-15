@@ -12,8 +12,8 @@
     "eula"
   ],
   "docker_images": {
-    "Java 21": "epicwing/windows:java21",
     "Java 25": "epicwing/windows:java25",
+    "Java 21": "epicwing/windows:java21",
     "Java 17": "epicwing/windows:java17",
     "Java 8": "epicwing/windows:java8"
   },
