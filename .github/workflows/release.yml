@@ -32,10 +32,18 @@ jobs:
             -ldflags="-s -w -buildid= -X main.version=${version}" \
             -o "epicwing-agent-linux-${{ matrix.goarch }}" "$pkg"
           sha256sum "epicwing-agent-linux-${{ matrix.goarch }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "${{ matrix.goarch }}" = amd64 ]; then
+            # Windows nodes (install-windows.ps1).
+            CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
+              go build -trimpath -buildvcs=false \
+              -ldflags="-s -w -buildid= -X main.version=${version}" \
+              -o "epicwing-agent-windows-amd64.exe" "$pkg"
+            sha256sum "epicwing-agent-windows-amd64.exe" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: agent-${{ matrix.goarch }}
-          path: agent/epicwing-agent-linux-${{ matrix.goarch }}
+          path: agent/epicwing-agent-*-${{ matrix.goarch }}*
 
   release:
     if: startsWith(github.ref, 'refs/tags/')

@@ -2,7 +2,7 @@ name: Windows agent
 
 on:
   push:
-    paths: ["agent/**", "scripts/install-windows*.ps1", ".github/workflows/windows.yml"]
+    paths: ["agent/**", "scripts/install-windows*.ps1", "scripts/tests/**", ".github/workflows/windows.yml"]
   workflow_dispatch:
 
 permissions:
@@ -33,3 +33,60 @@ jobs:
         with:
           name: epicwing-agent-windows
           path: agent/epicwing-agent.exe
+
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: agent/go.sum
+      - name: Build the agent
+        working-directory: agent
+        run: go build -o "$env:RUNNER_TEMP\epicwing-agent.exe" .
+      - name: Install, check, update, uninstall
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $fake = Start-Process python -ArgumentList 'scripts/tests/fake_enroll.py' -PassThru -NoNewWindow
+          Start-Sleep 2
+          $env:EPICWING_AGENT_FILE = "$env:RUNNER_TEMP\epicwing-agent.exe"
+          $env:EPICWING_PANEL = 'http://127.0.0.1:8010'
+          $env:EPICWING_PORTS = '25565-25600'
+
+          # A wrong token must stop the install with a clear message.
+          $env:EPICWING_ENROLL_TOKEN = 'wrong'
+          $failed = $false
+          try { Get-Content scripts/install-windows.ps1 -Raw | Invoke-Expression } catch { $failed = $true; "expected: $_" }
+          if (-not $failed) { throw 'install with a wrong token did not fail' }
+
+          $env:EPICWING_ENROLL_TOKEN = 'ci-token'
+          Get-Content scripts/install-windows.ps1 -Raw | Invoke-Expression
+          if ((Get-Service EpicWingAgent).Status -ne 'Running') { throw 'service not running' }
+          if ((Get-Service EpicWingAgent).StartType -ne 'Automatic') { throw 'service does not start with Windows' }
+          $policy = Get-Content "$env:ProgramData\EpicWing\agent\policy.json" -Raw | ConvertFrom-Json
+          if ($policy.runtime -ne 'process') { throw "runtime is $($policy.runtime)" }
+          if (@(Get-NetFirewallRule -Group EpicWing).Count -ne 2) { throw 'firewall rules missing' }
+          Start-Sleep 5
+          $log = Get-Content "$env:ProgramData\EpicWing\agent\agent.log" -Raw
+          $log
+          if ($log -notmatch 'servers run as processes') { throw 'the agent did not start the process engine' }
+
+          # Running the command again keeps the enrollment.
+          Remove-Item Env:\EPICWING_ENROLL_TOKEN -ErrorAction SilentlyContinue
+          Get-Content scripts/install-windows.ps1 -Raw | Invoke-Expression
+
+          $env:EPICWING_ACTION = 'status'
+          Get-Content scripts/install-windows.ps1 -Raw | Invoke-Expression
+          $env:EPICWING_ACTION = 'update'
+          Get-Content scripts/install-windows.ps1 -Raw | Invoke-Expression
+          if ((Get-Service EpicWingAgent).Status -ne 'Running') { throw 'service not running after update' }
+
+          $env:EPICWING_ACTION = 'uninstall'
+          Get-Content scripts/install-windows.ps1 -Raw | Invoke-Expression
+          if (Get-Service EpicWingAgent -ErrorAction SilentlyContinue) { throw 'service still there' }
+          if (@(Get-NetFirewallRule -Group EpicWing -ErrorAction SilentlyContinue).Count -ne 0) { throw 'firewall rules still there' }
+          Stop-Process -Id $fake.Id
+          'installer test passed'
