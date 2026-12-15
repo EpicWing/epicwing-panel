@@ -126,21 +126,23 @@ jobs:
           python -m alembic upgrade head
           python -m app.seed_eggs
           python -c "from sqlalchemy.orm import Session; from app.db import get_engine; from app.models import User; from app.security.passwords import hash_password; import os; s = Session(get_engine()); s.add(User(email='admin@example.com', password_hash=hash_password(os.environ['E2E_PASSWORD']), is_admin=True)); s.commit()"
-      - name: Start the panel
-        working-directory: backend
-        run: |
-          Start-Process python -ArgumentList '-m','uvicorn','app.main:app','--host','127.0.0.1','--port','8010' `
-            -RedirectStandardOutput "$env:RUNNER_TEMP\panel.out" -RedirectStandardError "$env:RUNNER_TEMP\panel.log" -NoNewWindow
-          for ($i = 0; $i -lt 30; $i++) {
-            try { if ((Invoke-WebRequest http://127.0.0.1:8010/api/health -UseBasicParsing).StatusCode -eq 200) { 'panel up'; exit 0 } } catch {}
-            Start-Sleep 1
-          }
-          Get-Content "$env:RUNNER_TEMP\panel.log"
-          exit 1
-      - name: Node, egg, server, install, start, stop
+      - name: Panel, node, egg, server, install, start, stop
+        # One step: Windows runners end every process of a step when it is done, the
+        # panel included.
         run: |
           pip install -q httpx
+          Push-Location backend
+          Start-Process python -ArgumentList '-m','uvicorn','app.main:app','--host','127.0.0.1','--port','8010' `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\panel.out" -RedirectStandardError "$env:RUNNER_TEMP\panel.log" -NoNewWindow
+          Pop-Location
+          $up = $false
+          for ($i = 0; $i -lt 30 -and -not $up; $i++) {
+            try { $up = (Invoke-WebRequest http://127.0.0.1:8010/api/health -UseBasicParsing).StatusCode -eq 200 } catch { Start-Sleep 1 }
+          }
+          if (-not $up) { Get-Content "$env:RUNNER_TEMP\panel.log"; exit 1 }
+          'panel up'
           python scripts/tests/windows_e2e.py "$pwd\scripts\install-windows.ps1" "$env:RUNNER_TEMP\epicwing-agent.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Logs
         if: always()
         run: |
