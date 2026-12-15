@@ -10,7 +10,9 @@ and lets the game traffic through. The panel itself still needs a Linux machine.
 - Windows 11 22H2 or newer, or Windows Server 2025. Older versions (Windows 10,
   Server 2022) cannot pass UDP traffic from outside into WSL, so most game servers
   would not be reachable
-- Virtualization turned on in the BIOS or UEFI (the same thing WSL always needs)
+- Virtualization turned on in the BIOS or UEFI (the same thing WSL always needs).
+  Most Windows VPS cannot run WSL 2, because they are virtual machines themselves
+  and nested virtualization is off. A real PC or a dedicated server works
 - An administrator account with a password if the node should start when nobody
   is logged in (see below)
 - Enough disk space on the drive of `C:\ProgramData\EpicWing`, or another folder
