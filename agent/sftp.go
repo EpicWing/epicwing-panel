@@ -19,7 +19,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/pkg/sftp"
@@ -452,22 +451,12 @@ func (l sftpLister) ListAt(ls []os.FileInfo, offset int64) (int, error) {
 // both parent folders are opened through the root (symlinks cannot leave it) and
 // renameat works on those handles. The last name is never followed.
 func renameInRoot(root *os.Root, from, to string) error {
-	oldDir, oldName := path.Split(from)
-	newDir, newName := path.Split(to)
+	_, oldName := path.Split(from)
+	_, newName := path.Split(to)
 	if oldName == "" || newName == "" {
 		return errors.New("invalid path")
 	}
-	od, err := openDirIn(root, oldDir)
-	if err != nil {
-		return err
-	}
-	defer od.Close()
-	nd, err := openDirIn(root, newDir)
-	if err != nil {
-		return err
-	}
-	defer nd.Close()
-	return syscall.Renameat(int(od.Fd()), oldName, int(nd.Fd()), newName)
+	return rootRename(root, from, to)
 }
 
 func openDirIn(root *os.Root, dir string) (*os.File, error) {

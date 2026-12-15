@@ -499,15 +499,5 @@ func (d *commandDispatcher) executeTransfer(action string, raw json.RawMessage) 
 // transferReplace renames from over to in one step, so an existing file is never missing
 // in between. A symlink as target is replaced and not followed.
 func transferReplace(root *os.Root, from, to string) error {
-	fa, err := root.Open(path.Dir(from))
-	if err != nil {
-		return err
-	}
-	defer fa.Close()
-	fb, err := root.Open(path.Dir(to))
-	if err != nil {
-		return err
-	}
-	defer fb.Close()
-	return syscall.Renameat(int(fa.Fd()), path.Base(from), int(fb.Fd()), path.Base(to))
+	return rootRename(root, from, to)
 }

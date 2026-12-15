@@ -227,17 +227,7 @@ func fileRename(root *os.Root, from, to string) error {
 	if _, err := root.Lstat(b); err == nil {
 		return errors.New("target already exists")
 	}
-	fa, err := root.Open(path.Dir(a))
-	if err != nil {
-		return err
-	}
-	defer fa.Close()
-	fb, err := root.Open(path.Dir(b))
-	if err != nil {
-		return err
-	}
-	defer fb.Close()
-	if err := syscall.Renameat(int(fa.Fd()), path.Base(a), int(fb.Fd()), path.Base(b)); err != nil {
+	if err := rootRename(root, a, b); err != nil {
 		return fmt.Errorf("rename: %w", err)
 	}
 	return nil

@@ -4,7 +4,6 @@ import (
 	"os"
 	"regexp"
 	"strings"
-	"syscall"
 )
 
 // On Windows the node runs in WSL 2 and its Linux disk is a growing .vhdx file
@@ -25,14 +24,6 @@ func readHostDisk(file string) string {
 		return ""
 	}
 	return path
-}
-
-func freeMB(path string) (int64, bool) {
-	var st syscall.Statfs_t
-	if err := syscall.Statfs(path, &st); err != nil {
-		return 0, false
-	}
-	return int64((uint64(st.Bavail) * uint64(st.Bsize)) >> 20), true
 }
 
 // capToHost shrinks the reported total so that the free space is never more than

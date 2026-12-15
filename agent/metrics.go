@@ -6,11 +6,9 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"os"
 	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
 )
 
 type heartbeat struct {
@@ -49,19 +47,6 @@ func parseCPULine(line string) (idle, total uint64, err error) {
 		}
 	}
 	return idle, total, nil
-}
-
-func readCPU() (idle, total uint64, err error) {
-	f, err := os.Open("/proc/stat")
-	if err != nil {
-		return 0, 0, err
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	if !sc.Scan() {
-		return 0, 0, errors.New("/proc/stat is empty")
-	}
-	return parseCPULine(sc.Text())
 }
 
 // cpuPercent returns the total load of all cores since the last call (0 to 100).
@@ -112,26 +97,6 @@ func parseMeminfo(r io.Reader) (totalKB, availKB uint64, err error) {
 	return totalKB, availKB, nil
 }
 
-func readMeminfo() (totalKB, availKB uint64, err error) {
-	f, err := os.Open("/proc/meminfo")
-	if err != nil {
-		return 0, 0, err
-	}
-	defer f.Close()
-	return parseMeminfo(f)
-}
-
-func diskUsage(path string) (totalMB, usedMB int64, err error) {
-	var st syscall.Statfs_t
-	if err := syscall.Statfs(path, &st); err != nil {
-		return 0, 0, err
-	}
-	bs := uint64(st.Bsize)
-	total := uint64(st.Blocks) * bs
-	used := (uint64(st.Blocks) - uint64(st.Bfree)) * bs
-	return int64(total >> 20), int64(used >> 20), nil
-}
-
 func (s *sampler) heartbeat() (heartbeat, error) {
 	cpu, err := s.cpuPercent()
 	if err != nil {
@@ -141,7 +106,7 @@ func (s *sampler) heartbeat() (heartbeat, error) {
 	if err != nil {
 		return heartbeat{}, fmt.Errorf("memory: %w", err)
 	}
-	diskTotal, diskUsed, err := diskUsage("/")
+	diskTotal, diskUsed, err := diskUsage(systemDiskPath)
 	if err != nil {
 		return heartbeat{}, fmt.Errorf("disk: %w", err)
 	}

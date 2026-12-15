@@ -406,13 +406,6 @@ func bkRestore(archive, base string) error {
 	return nil
 }
 
-func bkOwner(fi os.FileInfo) (int, int, bool) {
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		return int(st.Uid), int(st.Gid), true
-	}
-	return 0, 0, false
-}
-
 func bkWriteMeta(file string, st bkState) {
 	b, err := json.Marshal(st)
 	if err == nil {
