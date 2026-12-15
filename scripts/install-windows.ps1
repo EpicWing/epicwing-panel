@@ -218,6 +218,15 @@ default=root
 # Keeps Windows programs (for example docker.exe of Docker Desktop) out of PATH.
 appendWindowsPath=false
 EOF
+# The agent reports the free space of this Windows drive when it is smaller than
+# the free space of the Linux disk, which is a growing file on that drive.
+case "${EPICWING_HOST_DISK:-}" in
+  /mnt/[a-z])
+    install -d -m 0755 /etc/epicwing-agent
+    echo "$EPICWING_HOST_DISK" > /etc/epicwing-agent/host-disk
+    chmod 644 /etc/epicwing-agent/host-disk
+    ;;
+esac
 '@
 
     $nodeScript = @'
@@ -370,7 +379,8 @@ echo "Address: $(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF
     }
 
     Say 'Turning on systemd'
-    if ((Invoke-LinuxScript 'setup.sh' $setupScript) -ne 0) { throw 'The WSL distribution could not be configured.' }
+    $env:EPICWING_HOST_DISK = '/mnt/' + (Resolve-Path -LiteralPath $Location).Path.Substring(0, 1).ToLowerInvariant()
+    if ((Invoke-LinuxScript 'setup.sh' $setupScript @('EPICWING_HOST_DISK')) -ne 0) { throw 'The WSL distribution could not be configured.' }
     Wsl --terminate $Distro | Out-Null
 
     Say 'Installing Docker and the EpicWing agent inside WSL (this takes a few minutes)'

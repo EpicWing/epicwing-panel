@@ -153,7 +153,7 @@ func (s *sampler) heartbeat() (heartbeat, error) {
 		Type:         "heartbeat",
 		CPUTotal:     max(1, runtime.NumCPU()),
 		RAMTotalMB:   max(1, int64(totalKB/1024)),
-		DiskTotalMB:  max(1, diskTotal),
+		DiskTotalMB:  max(1, hostCappedTotal(diskTotal, diskUsed)),
 		CPUPercent:   cpu,
 		RAMUsedMB:    int64(ramUsedKB / 1024),
 		DiskUsedMB:   diskUsed,
