@@ -58,7 +58,8 @@ Options:
   --web-ip <ip>     IPv4 address the web proxy listens on (default: the bind address)
   --acme-email <e>  Email for Let's Encrypt notices (optional)
   --acme-ca <ca>    staging (default, for testing) or production
-  --update-policy   Only add the web section to an existing policy.json and stop.
+  --update-policy   Only add what newer releases need (web section, image
+                    registries) to an existing policy.json and stop.
                     Other settings in the file stay as they are.
   -h, --help        Show this help
 
@@ -221,19 +222,74 @@ PYEOF
   return 0
 }
 
+# The Pterodactyl egg images moved from ghcr.io/ptero-eggs to ghcr.io/pterodactyl in
+# late 2026. Marketplace templates use the new place, so older policies get it added.
+# Returns 0 when the file changed, 10 when nothing had to change.
+EGG_REGISTRY="ghcr.io/pterodactyl/*"
+merge_allowed_images() {
+  local policy="$1" tmp backup rc=0
+  grep -qF "\"$EGG_REGISTRY\"" "$policy" && return 10
+  tmp="$(mktemp)"
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -I - "$policy" "$EGG_REGISTRY" "$tmp" <<'PYEOF' || rc=$?
+import json
+import sys
+
+path, entry, out = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    with open(path, encoding="utf-8") as f:
+        policy = json.load(f)
+except (OSError, ValueError):
+    sys.exit(2)
+images = policy.get("allowed_images") if isinstance(policy, dict) else None
+if not isinstance(images, list):
+    sys.exit(2)
+if entry in images:
+    sys.exit(10)
+images.append(entry)
+with open(out, "w", encoding="utf-8") as f:
+    json.dump(policy, f, indent=2)
+    f.write("\n")
+PYEOF
+  elif command -v jq >/dev/null 2>&1; then
+    jq -e --arg e "$EGG_REGISTRY" '.allowed_images | type == "array" and (index($e) | not)' "$policy" >/dev/null 2>&1 \
+      || rc=10
+    [ "$rc" -eq 0 ] && { jq --arg e "$EGG_REGISTRY" '.allowed_images += [$e]' "$policy" > "$tmp" || rc=2; }
+  else
+    echo "Neither python3 nor jq is installed. Add \"$EGG_REGISTRY\" to allowed_images in $policy by hand." >&2
+    rc=10
+  fi
+  if [ "$rc" -ne 0 ]; then
+    rm -f "$tmp"
+    [ "$rc" -eq 10 ] && return 10
+    echo "Could not read allowed_images in $policy, it was not changed." >&2
+    return 10
+  fi
+  backup="$policy.bak-$(date +%Y%m%d-%H%M%S)"
+  cp -p "$policy" "$backup"
+  chown "root:$AGENT_USER" "$tmp"
+  chmod 640 "$tmp"
+  mv -f "$tmp" "$policy"
+  info "Added $EGG_REGISTRY to allowed_images in $policy (backup: $backup)"
+  return 0
+}
+
 if [ "$UPDATE_POLICY" -eq 1 ]; then
   POLICY="$CONF_DIR/policy.json"
   [ -f "$POLICY" ] || die "No policy found at $POLICY. Install the node first."
+  changed=10
+  merge_allowed_images "$POLICY" && changed=0
   # Quick look first, so a node that already has the section gets no port notes.
   if grep -q '"web"[[:space:]]*:' "$POLICY"; then
-    info "The policy already has a web section, nothing to do."
-    exit 10
+    [ "$changed" -eq 10 ] && info "The policy is up to date, nothing to do."
+    exit "$changed"
   fi
   check_web_subnet
   rc=0
   merge_web_section "$POLICY" "$(web_section "$WEB_IP" "$(web_enabled_value)")" || rc=$?
   if [ "$rc" -eq 10 ]; then
-    info "The web section was not added, nothing changed."
+    info "The web section was not added."
+    exit "$changed"
   fi
   exit "$rc"
 fi
@@ -385,6 +441,7 @@ if [ ! -f "$POLICY" ] || [ "$FORCE" -eq 1 ]; then
   "allowed_images": [
     "nginx:1.27-alpine",
     "ghcr.io/ptero-eggs/*",
+    "ghcr.io/pterodactyl/*",
     "ghcr.io/ptero-eggs/yolks:mono_latest",
     "ghcr.io/ptero-eggs/yolks:java_22",
     "ghcr.io/ptero-eggs/yolks:java_25",
