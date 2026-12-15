@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { installCommand } from "../lib/nodeInstall";
-import { onMounted, onUnmounted, ref } from "vue";
+import { commandFor, type NodePlatform } from "../lib/nodeInstall";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { whenVisible } from "../lib/visible";
 import { useI18n } from "vue-i18n";
 
 import { ApiError, api } from "../api/client";
 import AppLayout from "../components/AppLayout.vue";
+import PlatformSwitch from "../components/PlatformSwitch.vue";
 
 interface NodeItem {
   id: string;
@@ -43,7 +44,13 @@ const error = ref("");
 const showForm = ref(false);
 const busy = ref(false);
 const form = ref<NodeForm>(emptyForm());
-const issued = ref<{ nodeName: string; enrollment: Enrollment } | null>(null);
+const issued = ref<{ nodeName: string; enrollment: Enrollment; ports: { start: number; end: number } } | null>(
+  null,
+);
+const platform = ref<NodePlatform>("linux");
+const issuedCommand = computed(() =>
+  issued.value ? commandFor(platform.value, issued.value.enrollment.token, issued.value.ports) : "",
+);
 const copied = ref(false);
 
 const inputClass =
@@ -121,7 +128,11 @@ async function create() {
       body,
     });
     nodes.value.push(result.node);
-    issued.value = { nodeName: result.node.name, enrollment: result.enrollment };
+    issued.value = {
+      nodeName: result.node.name,
+      enrollment: result.enrollment,
+      ports: { start: result.node.port_range_start, end: result.node.port_range_end },
+    };
     copied.value = false;
     showForm.value = false;
     form.value = emptyForm();
@@ -136,7 +147,11 @@ async function newToken(node: NodeItem) {
   error.value = "";
   try {
     const enrollment = await api<Enrollment>(`/nodes/${node.id}/enrollment`, { method: "POST" });
-    issued.value = { nodeName: node.name, enrollment };
+    issued.value = {
+      nodeName: node.name,
+      enrollment,
+      ports: { start: node.port_range_start, end: node.port_range_end },
+    };
     copied.value = false;
   } catch (e) {
     error.value = message(e);
@@ -148,7 +163,7 @@ async function copyToken() {
     return;
   }
   try {
-    await navigator.clipboard.writeText(installCommand(issued.value.enrollment.token));
+    await navigator.clipboard.writeText(issuedCommand.value);
     copied.value = true;
   } catch {
     error.value = t("nodes.copyFailed");
@@ -200,11 +215,12 @@ onUnmounted(() => window.clearInterval(timer));
       <p class="mt-1 text-ink-300">
         {{ t("nodes.tokenBody", { date: formatDate(issued.enrollment.expires_at) }) }}
       </p>
+      <div class="mt-3"><PlatformSwitch v-model="platform" /></div>
       <div class="mt-3 flex flex-wrap items-center gap-2">
         <code
           class="min-w-0 flex-1 break-all rounded-md border border-ink-700 bg-ink-950 px-3 py-2 font-mono text-xs"
         >
-          {{ installCommand(issued.enrollment.token) }}
+          {{ issuedCommand }}
         </code>
         <button :class="buttonClass" @click="copyToken">
           {{ copied ? t("nodes.copied") : t("nodes.copy") }}

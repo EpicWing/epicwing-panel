@@ -7,6 +7,10 @@
 - Deleted servers can be restored. They stay in a list for 7 days with their ports, databases and settings, then they are removed for good. `EPICWING_DELETED_SERVER_DAYS` changes the number of days, `0` deletes at once. Servers that were never installed are still removed right away
 - Several servers can be moved to another node at once: select them under Admin, All servers. They are moved one after the other, running servers are stopped and started again. If a move fails, the server starts again on the old node
 - Deleting a server in the admin list asks for its name
+- Windows nodes: a Windows 11 PC (22H2 or newer) or Windows Server 2025 can be a node. `scripts/install-windows.ps1` sets up WSL 2 with its own Debian, Docker and the normal Linux agent, opens the game ports in the Hyper-V firewall and starts the node with Windows. When adding a node, the install command can be switched to Windows. See `docs/WINDOWS.md`
+- The node installer checks WSL: systemd has to run, the data folder must not be on a Windows drive, and WSL must use the mirrored network mode
+- Server settings are one column: general, then restarts and limits, then the danger zone with moving, reinstalling and deleting. The Transfer tab is gone, moving to another node is in Settings. The SFTP details are under Files
+- The DDoS tab is called Traffic
 
 ### Fixed
 

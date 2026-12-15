@@ -57,6 +57,9 @@ target directly:
 bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) node --panel https://panel.example.com
 ```
 
+A Windows 11 PC or Windows Server 2025 can be a node too. It runs in its own WSL 2
+Linux, see [docs/WINDOWS.md](docs/WINDOWS.md).
+
 Options, the manual installation, updating and troubleshooting are in
 [docs/INSTALL.md](docs/INSTALL.md).
 

@@ -625,10 +625,17 @@ export default {
     formHint: "CPU, RAM and disk are reported by the agent later.",
     tokenTitle: "Install command for {name}",
     tokenBody:
-      "Shown only once and valid until {date}. Run it as root on the node. The address of this panel is taken from your browser.",
+      "Shown only once and valid until {date}. The address of this panel is taken from your browser.",
     copy: "Copy",
     copied: "Copied",
     copyFailed: "Copying failed, please select the command by hand.",
+    platform: "System of the node",
+    platforms: { linux: "Linux", windows: "Windows" },
+    platformHints: {
+      linux: "Run it as root on the node.",
+      windows:
+        "Run it in PowerShell as administrator. Needs Windows 11 22H2 or newer, or Windows Server 2025. The node runs in its own WSL 2 Linux, and the ports of this node are opened in the Windows firewall.",
+    },
     close: "Close",
     colName: "Name",
     colLocation: "Location",
@@ -677,7 +684,7 @@ export default {
       "SHA-256 of the agent's public key. The private key never leaves the node and is never shown.",
     setupTitle: "Connect the agent",
     setupBody:
-      "Run this as root on the node. The address of this panel is taken from your browser, so the node must be able to reach it there. Issue a token first, it replaces the <token> placeholder.",
+      "The address of this panel is taken from your browser, so the node must be able to reach it there. Issue a token first, it replaces the <token> placeholder.",
     copyCommand: "Copy command",
     alreadyRegistered: "This node already has an agent. Revoke its access to set it up again.",
     revokeTitle: "Revoke agent access",

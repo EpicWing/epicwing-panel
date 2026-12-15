@@ -4,7 +4,7 @@ function cpuText(value: number): string {
   if (!(value > 0)) return "0.0";
   return Math.max(0.1, value).toFixed(1);
 }
-import { installCommand } from "../lib/nodeInstall";
+import { commandFor, type NodePlatform } from "../lib/nodeInstall";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { whenVisible } from "../lib/visible";
 import { useI18n } from "vue-i18n";
@@ -15,6 +15,7 @@ import { auth } from "../stores/auth";
 import AppLayout from "../components/AppLayout.vue";
 import AllocationsPanel from "../components/AllocationsPanel.vue";
 import NodeWebPanel from "../components/NodeWebPanel.vue";
+import PlatformSwitch from "../components/PlatformSwitch.vue";
 import UsageChart from "../components/UsageChart.vue";
 
 interface NodeDetail {
@@ -183,9 +184,11 @@ const usage = computed(() => {
   ];
 });
 
+const platform = ref<NodePlatform>("linux");
 const command = computed(() => {
   const token = issued.value?.token ?? "<token>";
-  return installCommand(token);
+  const n = node.value;
+  return commandFor(platform.value, token, n ? { start: n.port_range_start, end: n.port_range_end } : null);
 });
 
 async function copy(key: string, text: string) {
@@ -476,6 +479,7 @@ onUnmounted(() => window.clearInterval(timer));
         <div class="rounded-lg border border-ink-700 bg-ink-900 p-5">
           <p class="font-medium">{{ t("nodeDetail.setupTitle") }}</p>
           <p class="mt-1 text-sm text-ink-300">{{ t("nodeDetail.setupBody") }}</p>
+          <div class="mt-3"><PlatformSwitch v-model="platform" /></div>
           <pre
             class="mt-3 overflow-x-auto rounded-md border border-ink-700 bg-ink-950 p-3 font-mono text-xs"
             >{{ command }}</pre

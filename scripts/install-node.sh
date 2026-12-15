@@ -322,6 +322,19 @@ case "$OS_ID" in
   debian|ubuntu|rocky|almalinux|rhel|centos|fedora|arch|manjaro|opensuse*|sles|sled) ;;
   *) echo "Note: untested on this system ($OS_NAME). The agent needs only Docker and systemd." >&2 ;;
 esac
+
+# WSL 2 on Windows (set up by install-windows.ps1). The agent runs as on any Linux,
+# but a few things have to be right or game servers are not reachable.
+IS_WSL=0
+if grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; then
+  IS_WSL=1
+  info "Running in WSL 2 on Windows"
+  [ "$(cat /proc/1/comm 2>/dev/null)" = "systemd" ] \
+    || die "systemd does not run in this WSL distribution. Put 'systemd=true' under [boot] in /etc/wsl.conf, run 'wsl --shutdown' in Windows and start again."
+  case "$DATA_DIR" in
+    /mnt/*) die "--data-dir must be inside the Linux disk, not on a Windows drive ($DATA_DIR): file rights and speed do not work there." ;;
+  esac
+fi
 # Docker from Snap cannot use the data directory (Snap sandbox)
 if command -v snap >/dev/null 2>&1 && snap list docker >/dev/null 2>&1; then
   die "Docker from snap is not supported. Install docker.io or Docker CE from the official repository."
@@ -389,6 +402,13 @@ if [ -z "$BIND_IP" ]; then
   BIND_IP="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($i == "src") { print $(i + 1); exit }}')" || true
 fi
 [ -n "$BIND_IP" ] || die "Could not detect the IP address. Pass --bind-ip."
+if [ "$IS_WSL" -eq 1 ] && command -v wslinfo >/dev/null 2>&1; then
+  # In the default NAT mode WSL has a private address that nobody outside can reach.
+  mode="$(wslinfo --networking-mode 2>/dev/null || true)"
+  if [ "$mode" = "nat" ]; then
+    die "WSL runs in NAT mode, players could not reach the servers. Set networkingMode=mirrored under [wsl2] in .wslconfig in your Windows user folder, run 'wsl --shutdown' and start again."
+  fi
+fi
 case "$BIND_IP" in
   *[!0-9.]*) die "--bind-ip must be an IPv4 address." ;;
 esac
