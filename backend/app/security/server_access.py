@@ -102,9 +102,22 @@ def member_permissions(
 
 
 def effective_permissions(
-    db: Session, user: User, servers: list[Server], admin: bool | None = None
+    db: Session,
+    user: User,
+    servers: list[Server],
+    admin: bool | None = None,
+    include_deleted: bool = False,
 ) -> dict[uuid.UUID, set[str]]:
-    """What the user may do on each of the servers. Empty means: no access."""
+    """What the user may do on each of the servers. Empty means: no access.
+
+    Nobody has access to a deleted server. Only the list of deleted servers asks for the
+    permissions with include_deleted.
+    """
+    if not include_deleted:
+        active = [s for s in servers if s.deleted_at is None]
+        if len(active) < len(servers):
+            none: dict[uuid.UUID, set[str]] = {s.id: set() for s in servers}
+            return none | effective_permissions(db, user, active, admin)
     if admin is None:
         admin = is_server_admin(db, user)
     if admin:
@@ -119,9 +132,11 @@ def effective_permissions(
     return result
 
 
-def visible_servers(db: Session, user: User) -> Select[tuple[Server]]:
-    """All servers the user may see."""
-    query = select(Server)
+def visible_servers(db: Session, user: User, deleted: bool = False) -> Select[tuple[Server]]:
+    """All servers the user may see, or with deleted only those that can be restored."""
+    query = select(Server).where(
+        Server.deleted_at.is_not(None) if deleted else Server.deleted_at.is_(None)
+    )
     if is_server_admin(db, user):
         return query
     member_of = select(ServerMember.server_id).where(ServerMember.user_id == user.id)

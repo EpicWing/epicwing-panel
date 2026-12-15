@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"time"
 
 	"github.com/coder/websocket"
@@ -30,6 +31,17 @@ const replacedReason = "replaced"
 func isReplaced(err error) bool {
 	var ce websocket.CloseError
 	return errors.As(err, &ce) && ce.Code == statusReplaced && ce.Reason == replacedReason
+}
+
+// panelClient never keeps a connection after a failed attempt. A reused one would go
+// to the old address for as long as that server answers, even though the DNS name of
+// the panel already points to another machine.
+var panelClient = newPanelClient()
+
+func newPanelClient() *http.Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DisableKeepAlives = true
+	return &http.Client{Transport: transport}
 }
 
 func readJSON(ctx context.Context, c *websocket.Conn, timeout time.Duration, v any) error {
@@ -59,7 +71,7 @@ func writeJSON(ctx context.Context, c *websocket.Conn, timeout time.Duration, v 
 // the connection breaks or ctx ends. It returns nil only when ctx ended.
 func session(ctx context.Context, url, nodeID string, key ed25519.PrivateKey, s *sampler) error {
 	dialCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	conn, _, err := websocket.Dial(dialCtx, url, nil)
+	conn, _, err := websocket.Dial(dialCtx, url, &websocket.DialOptions{HTTPClient: panelClient})
 	cancel()
 	if err != nil {
 		return fmt.Errorf("connect: %w", err)

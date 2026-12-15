@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     epicwing_allowed_origins: str = ""
     # Web hosting: how many domains one server may have.
     epicwing_web_domains_per_server: int = Field(default=5, ge=0, le=100)
+    # How many days a deleted server can be restored. 0 deletes it at once.
+    epicwing_deleted_server_days: int = Field(default=7, ge=0, le=365)
 
     @property
     def public_origin(self) -> str:

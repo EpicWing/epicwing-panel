@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### What's new
+
+- Deleted servers can be restored. They stay in a list for 7 days with their ports, databases and settings, then they are removed for good. `EPICWING_DELETED_SERVER_DAYS` changes the number of days, `0` deletes at once. Servers that were never installed are still removed right away
+- Several servers can be moved to another node at once: select them under Admin, All servers. They are moved one after the other, running servers are stopped and started again. If a move fails, the server starts again on the old node
+- Deleting a server in the admin list asks for its name
+
+### Fixed
+
+- Agent: after the panel moved to another address, the agent could stay on a connection to the old machine and not reconnect. Every attempt now opens a new connection and looks up the name again
+
+### Update
+
+This version has a database migration. It only adds one column.
+
 ## 0.5.0-beta (2026-12-09)
 
 ### What's new

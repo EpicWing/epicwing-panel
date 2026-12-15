@@ -359,7 +359,9 @@ def delete_egg(egg_id: uuid.UUID, request: Request, auth: AdminAuth, db: DbSessi
     egg = _get_egg(db, egg_id)
     used = db.scalar(select(func.count()).select_from(Server).where(Server.egg_id == egg.id))
     if used:
-        raise _conflict("Servers still use this egg.")
+        raise _conflict(
+            "Servers still use this egg. Deleted servers count until they are removed for good."
+        )
     name = egg.name
     db.delete(egg)
     db.commit()

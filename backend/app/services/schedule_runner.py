@@ -95,6 +95,8 @@ async def _run(
     if server is None:
         return RunResult("missing", "Server not found.")
     db.refresh(server)
+    if server.deleted_at is not None:
+        return RunResult("missing", "Server not found.")
     if trigger == "schedule" and schedule.only_when_online and server.status not in ONLINE:
         detail = f"The server is {server.status}."
         schedule.last_result = "skipped"

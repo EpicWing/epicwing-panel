@@ -85,6 +85,9 @@ class Server(Base):
     card_background_image: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(16), default="new")
     last_error: Mapped[str | None] = mapped_column(String(1024))
+    # Set when the server was deleted. It can be restored until the retention is over and
+    # keeps its ports, databases and settings. Nobody has permissions on it meanwhile.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

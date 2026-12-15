@@ -273,5 +273,6 @@ Start the panel again afterwards. Everything created after the backup is gone.
 # Production notes
 
 - `EPICWING_ENV=production` also turns off `/docs` and `/openapi.json`.
+- `EPICWING_DELETED_SERVER_DAYS` sets how many days a deleted server can be restored (default 7, `0` deletes at once).
 - `EPICWING_ALLOWED_ORIGINS` is only needed if the panel is reachable under more than one address.
 - Use HTTPS only.

@@ -6,6 +6,7 @@ import { useRouter } from "vue-router";
 
 import { api, ApiError } from "../api/client";
 import AppLayout from "../components/AppLayout.vue";
+import DeletedServersPanel from "../components/DeletedServersPanel.vue";
 import ServerCard, { type ServerItem } from "../components/ServerCard.vue";
 import { auth } from "../stores/auth";
 
@@ -211,5 +212,7 @@ onBeforeUnmount(() => {
         {{ t("servers.nodesRegistered", { count: nodeCount }) }}
       </p>
     </div>
+
+    <DeletedServersPanel v-if="loaded" @restored="loadServers" />
   </AppLayout>
 </template>

@@ -121,7 +121,11 @@ def desired_routes(db: Session, node_id: uuid.UUID) -> list[dict[str, Any]]:
     rows = db.execute(
         select(ServerDomain.domain, ServerDomain.target_port, Server.id)
         .join(Server, Server.id == ServerDomain.server_id)
-        .where(Server.node_id == node_id, ServerDomain.status.in_(PROXIED))
+        .where(
+            Server.node_id == node_id,
+            Server.deleted_at.is_(None),
+            ServerDomain.status.in_(PROXIED),
+        )
         .order_by(ServerDomain.domain)
     ).all()
     return [
@@ -209,7 +213,11 @@ def _apply_entries(db: Session, node_id: uuid.UUID, entries: list[dict[str, Any]
     rows = db.scalars(
         select(ServerDomain)
         .join(Server, Server.id == ServerDomain.server_id)
-        .where(Server.node_id == node_id, ServerDomain.status.in_(PROXIED))
+        .where(
+            Server.node_id == node_id,
+            Server.deleted_at.is_(None),
+            ServerDomain.status.in_(PROXIED),
+        )
     ).all()
     now = datetime.now(UTC)
     for row in rows:
@@ -238,8 +246,12 @@ def _apply_entries(db: Session, node_id: uuid.UUID, entries: list[dict[str, Any]
 def expiring_soon(db: Session, now: datetime) -> list[ServerDomain]:
     limit = now + timedelta(days=CERT_WARN_DAYS)
     rows = db.scalars(
-        select(ServerDomain).where(
-            ServerDomain.status.in_(("active", "error")), ServerDomain.cert_not_after.is_not(None)
+        select(ServerDomain)
+        .join(Server, Server.id == ServerDomain.server_id)
+        .where(
+            ServerDomain.status.in_(("active", "error")),
+            ServerDomain.cert_not_after.is_not(None),
+            Server.deleted_at.is_(None),
         )
     ).all()
     return [r for r in rows if _utc(r.cert_not_after) and _utc(r.cert_not_after) < limit]
@@ -360,7 +372,11 @@ async def check_domain(
 
 async def check_pending_dns(db: Session) -> int:
     now = datetime.now(UTC)
-    rows = db.scalars(select(ServerDomain).where(ServerDomain.status == "pending_dns")).all()
+    rows = db.scalars(
+        select(ServerDomain)
+        .join(Server, Server.id == ServerDomain.server_id)
+        .where(ServerDomain.status == "pending_dns", Server.deleted_at.is_(None))
+    ).all()
     checked = 0
     for row in rows:
         if dns_due(row, now):

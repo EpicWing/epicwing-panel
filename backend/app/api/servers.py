@@ -5,6 +5,7 @@ import re
 import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator, Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
@@ -37,10 +38,10 @@ from app.security.sessions import AuthContext
 from app.services import (
     audit,
     card_backgrounds,
+    deleted_servers,
     lifecycle,
     node_limits,
     secretvars,
-    server_databases,
     transfer,
     web_sync,
 )
@@ -455,25 +456,28 @@ def update_server(
 async def delete_server(
     server_id: uuid.UUID, request: Request, access: ServerDelete, db: DbSession
 ) -> None:
+    """Puts the server into the list of deleted servers. One that was never installed, or
+    with a retention of 0 days, is gone at once."""
     server = access.server
-    if server.status not in DELETABLE:
-        raise _conflict("Stop the server before deleting it.")
-    name = server.name
-    had_domains = domain_count(db, server.id) > 0
-    if server.status != "new":
-        await _remove_container(server, skip_offline=True)
-    await server_databases.drop_all(db, server.id)
-    db.execute(
-        update(Allocation)
-        .where(Allocation.server_id == server.id)
-        .values(server_id=None, is_primary=False)
-    )
-    db.delete(server)
-    db.commit()
-    db.expire_all()
-    if had_domains:
-        # The domains went with the server (ON DELETE CASCADE).
-        web_sync.mark_dirty(server.node_id)
+    async with _exclusive(server.id):
+        db.refresh(server)
+        if server.deleted_at is not None:
+            raise _not_found("Server not found.")
+        if server.status not in DELETABLE:
+            raise _conflict("Stop the server before deleting it.")
+        details: dict[str, Any] = {"name": server.name}
+        days = deleted_servers.retention_days()
+        if server.status == "new" or days == 0:
+            await deleted_servers.purge(db, server)
+        else:
+            # Files stay on the node. A start creates the container again anyway.
+            await _remove_container(server, skip_offline=True)
+            server.deleted_at = datetime.now(UTC)
+            server.restart_due_at = None
+            db.commit()
+            if domain_count(db, server.id) > 0:
+                web_sync.mark_dirty(server.node_id)
+            details["restorable_days"] = days
     audit.record(
         db,
         "server.delete",
@@ -481,7 +485,7 @@ async def delete_server(
         target_type="server",
         target_id=str(server_id),
         ip=audit.client_ip(request),
-        details={"name": name},
+        details=details,
     )
 
 
@@ -705,6 +709,8 @@ async def perform_power(db: Session, server: Server, action: str) -> None:
     guard = contextlib.nullcontext() if action == "kill" else _exclusive(server.id)
     async with guard:
         db.refresh(server)
+        if server.deleted_at is not None:
+            raise _not_found("Server not found.")
         if server.status not in POWER_FROM[action]:
             raise _not_possible(server)
 

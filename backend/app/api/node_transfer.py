@@ -16,7 +16,7 @@ from app.db import get_db
 from app.models import Allocation, Node, Server
 from app.models.server import ServerBackup
 from app.security.server_access import ServerAccess, ServerPermission, server_access
-from app.services import audit, node_transfer
+from app.services import audit, bulk_transfer, node_transfer
 from app.services.web import domain_count, is_web_server, node_settings, web_ready
 
 router = APIRouter(tags=["node-transfer"])
@@ -106,24 +106,15 @@ def transfer_targets(server_id: uuid.UUID, access: Transfer, db: DbSession) -> l
     return result
 
 
-@router.post("/servers/{server_id}/node-transfer", status_code=status.HTTP_202_ACCEPTED)
-async def start_transfer(
-    server_id: uuid.UUID,
-    body: TransferStart,
-    request: Request,
-    access: Transfer,
-    db: DbSession,
-) -> dict[str, Any]:
-    server = _server(db, server_id)
+def check_transfer(
+    db: Session, server: Server, node: Node, allocation: Allocation, delete_local_backups: bool
+) -> None:
+    """Everything that can be known before the server is touched. Raises 409."""
     if node_transfer.is_running(server.id):
         raise _conflict("A transfer of this server is already running.")
-    if body.node_id == server.node_id:
+    if node.id == server.node_id:
         raise _conflict("The server already runs on this node.")
-    node = db.get(Node, body.node_id)
-    if node is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Node not found.")
-    allocation = db.get(Allocation, body.allocation_id)
-    if allocation is None or allocation.node_id != node.id or allocation.server_id is not None:
+    if allocation.node_id != node.id or allocation.server_id is not None:
         raise _conflict("Choose a free port on the new node.")
     if domain_count(db, server.id) > 0:
         raise _conflict(
@@ -150,14 +141,28 @@ async def start_transfer(
     )
     if busy:
         raise _conflict("Wait until the running backup is finished.")
-    if _local_only(db, server.id) and not body.delete_local_backups:
+    if _local_only(db, server.id) and not delete_local_backups:
         raise _conflict(
             "This server has backups that only exist on the old node. "
             "Download them first or confirm that they may be deleted."
         )
 
+
+async def begin_transfer(
+    db: Session,
+    server: Server,
+    node: Node,
+    allocation: Allocation,
+    delete_local_backups: bool,
+    actor_id: uuid.UUID,
+    ip: str | None,
+) -> node_transfer.Job:
+    """Checks and starts one transfer in the background. Also used for several servers."""
+    check_transfer(db, server, node, allocation, delete_local_backups)
     async with servers_api._exclusive(server.id):
         db.refresh(server)
+        if server.deleted_at is not None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Server not found.")
         if server.status not in TRANSFER_FROM:
             raise _conflict("Stop the server before moving it to another node.")
         server.status = node_transfer.TRANSFER_STATUS
@@ -169,22 +174,51 @@ async def start_transfer(
         source_node_id=server.node_id,
         target_node_id=node.id,
         allocation_id=allocation.id,
-        actor_id=access.user.id,
-        delete_local_backups=body.delete_local_backups,
+        actor_id=actor_id,
+        delete_local_backups=delete_local_backups,
     )
     node_transfer.start(job)
     audit.record(
         db,
         "server.transfer_start",
-        actor_id=access.user.id,
+        actor_id=actor_id,
         target_type="server",
         target_id=str(server.id),
-        ip=audit.client_ip(request),
+        ip=ip,
         details={
             "name": server.name,
             "to_node": node.name,
             "port": f"{allocation.ip}:{allocation.port}",
         },
+    )
+    return job
+
+
+@router.post("/servers/{server_id}/node-transfer", status_code=status.HTTP_202_ACCEPTED)
+async def start_transfer(
+    server_id: uuid.UUID,
+    body: TransferStart,
+    request: Request,
+    access: Transfer,
+    db: DbSession,
+) -> dict[str, Any]:
+    server = _server(db, server_id)
+    node = db.get(Node, body.node_id)
+    if node is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Node not found.")
+    allocation = db.get(Allocation, body.allocation_id)
+    if allocation is None:
+        raise _conflict("Choose a free port on the new node.")
+    if bulk_transfer.is_queued(server.id):
+        raise _conflict("This server is already in the list of servers to move.")
+    job = await begin_transfer(
+        db,
+        server,
+        node,
+        allocation,
+        body.delete_local_backups,
+        access.user.id,
+        audit.client_ip(request),
     )
     return job.public()
 

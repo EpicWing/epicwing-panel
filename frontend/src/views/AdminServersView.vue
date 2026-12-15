@@ -7,6 +7,9 @@ import { useRouter } from "vue-router";
 
 import { ApiError, api } from "../api/client";
 import AppLayout from "../components/AppLayout.vue";
+import DeletedServersPanel from "../components/DeletedServersPanel.vue";
+import Modal from "../components/Modal.vue";
+import MoveServersPanel from "../components/MoveServersPanel.vue";
 import ServerConsole from "../components/ServerConsole.vue";
 import { auth } from "../stores/auth";
 
@@ -283,13 +286,38 @@ async function create() {
   }
 }
 
-async function remove(server: ServerItem) {
-  if (!window.confirm(t("adminServers.deleteConfirm", { name: server.name }))) {
+const selectedIds = ref<string[]>([]);
+const selected = computed(() => servers.value.filter((s) => selectedIds.value.includes(s.id)));
+const allSelected = computed(
+  () => servers.value.length > 0 && selected.value.length === servers.value.length,
+);
+const movePanel = ref<InstanceType<typeof MoveServersPanel> | null>(null);
+const deletedPanel = ref<InstanceType<typeof DeletedServersPanel> | null>(null);
+
+function toggleAll() {
+  selectedIds.value = allSelected.value ? [] : servers.value.map((s) => s.id);
+}
+
+// Deleting asks for the name, so a wrong click cannot remove a server.
+const deleting = ref<ServerItem | null>(null);
+const deleteName = ref("");
+
+function askDelete(server: ServerItem) {
+  deleteName.value = "";
+  deleting.value = server;
+}
+
+async function remove() {
+  const server = deleting.value;
+  if (!server || deleteName.value.trim() !== server.name.trim()) {
     return;
   }
+  deleting.value = null;
   error.value = "";
   try {
     await api<void>(`/servers/${server.id}`, { method: "DELETE" });
+    selectedIds.value = selectedIds.value.filter((id) => id !== server.id);
+    void deletedPanel.value?.load();
   } catch (e) {
     error.value = message(e);
   } finally {
@@ -564,10 +592,35 @@ onUnmounted(() => window.clearInterval(timer));
       </div>
     </form>
 
+    <MoveServersPanel
+      ref="movePanel"
+      :selected="selected"
+      @started="selectedIds = []; loadServers(false)"
+      @changed="loadServers(false)"
+    />
+
+    <div
+      v-if="selected.length > 0"
+      class="sticky top-2 z-10 mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-ink-700 bg-ink-900 px-4 py-3"
+    >
+      <span class="mr-auto text-sm">{{ t("adminServers.selected", { n: selected.length }) }}</span>
+      <button :class="buttonClass" @click="movePanel?.show()">{{ t("adminServers.moveSelected") }}</button>
+      <button :class="buttonClass" @click="selectedIds = []">{{ t("adminServers.clearSelection") }}</button>
+    </div>
+
     <div class="overflow-x-auto rounded-lg border border-ink-700">
       <table class="w-full text-left text-sm">
         <thead class="bg-ink-900 text-xs uppercase tracking-wider text-ink-400">
           <tr>
+            <th class="w-10 py-3 pl-4">
+              <input
+                type="checkbox"
+                class="h-4 w-4 accent-accent-500"
+                :checked="allSelected"
+                :aria-label="t('adminServers.selectAll')"
+                @change="toggleAll"
+              />
+            </th>
             <th class="px-4 py-3 font-medium">{{ t("adminServers.colName") }}</th>
             <th class="px-4 py-3 font-medium">{{ t("adminServers.colId") }}</th>
             <th class="px-4 py-3 font-medium">{{ t("adminServers.colOwner") }}</th>
@@ -579,15 +632,24 @@ onUnmounted(() => window.clearInterval(timer));
         </thead>
         <tbody class="divide-y divide-ink-700">
           <tr v-if="loading">
-            <td colspan="7" class="px-4 py-4"><div class="space-y-3" aria-busy="true"><div class="skeleton h-8"></div><div class="skeleton h-8"></div><div class="skeleton h-8"></div></div></td>
+            <td colspan="8" class="px-4 py-4"><div class="space-y-3" aria-busy="true"><div class="skeleton h-8"></div><div class="skeleton h-8"></div><div class="skeleton h-8"></div></div></td>
           </tr>
           <tr v-else-if="servers.length === 0">
-            <td colspan="7" class="px-4 py-10 text-center">
+            <td colspan="8" class="px-4 py-10 text-center">
               <p class="font-medium">{{ t("adminServers.emptyTitle") }}</p>
               <p class="mx-auto mt-1 max-w-md text-sm text-ink-400">{{ t("adminServers.emptyBody") }}</p>
             </td>
           </tr>
           <tr v-for="server in servers" :key="server.id" class="hover:bg-ink-900/60">
+            <td class="w-10 py-3 pl-4">
+              <input
+                v-model="selectedIds"
+                type="checkbox"
+                class="h-4 w-4 accent-accent-500"
+                :value="server.id"
+                :aria-label="t('adminServers.select', { name: server.name })"
+              />
+            </td>
             <td class="px-4 py-3">
               <router-link :to="`/servers/${server.id}`" class="font-medium hover:text-accent-300">{{ server.name }}</router-link>
               <p class="text-xs text-ink-400">{{ server.egg_name }}</p>
@@ -647,7 +709,7 @@ onUnmounted(() => window.clearInterval(timer));
                 >
                   {{ t("adminServers.kill") }}
                 </button>
-                <button :class="dangerClass" :disabled="working === server.id" @click="remove(server)">
+                <button :class="dangerClass" :disabled="working === server.id" @click="askDelete(server)">
                   {{ t("adminServers.delete") }}
                 </button>
               </div>
@@ -656,6 +718,30 @@ onUnmounted(() => window.clearInterval(timer));
         </tbody>
       </table>
     </div>
+
+    <DeletedServersPanel ref="deletedPanel" show-owner @restored="loadServers(false)" />
+
+    <Modal
+      :model-value="deleting !== null"
+      :title="t('adminServers.deleteTitle', { name: deleting?.name ?? '' })"
+      @update:model-value="deleting = null"
+    >
+      <label for="delete-name" class="block text-sm text-ink-300">{{ t("adminServers.deleteBody") }}</label>
+      <input
+        id="delete-name"
+        v-model="deleteName"
+        autocomplete="off"
+        spellcheck="false"
+        :class="[inputClass, 'mt-2']"
+        @keydown.enter.prevent="remove"
+      />
+      <template #footer>
+        <button :class="buttonClass" @click="deleting = null">{{ t("adminServers.cancel") }}</button>
+        <button :class="dangerClass" :disabled="deleteName.trim() !== deleting?.name.trim()" @click="remove">
+          {{ t("adminServers.delete") }}
+        </button>
+      </template>
+    </Modal>
 
     <ServerConsole
       v-if="consoleServer"

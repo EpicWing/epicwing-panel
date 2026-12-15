@@ -15,7 +15,7 @@ def allocated(
     stmt = select(
         func.coalesce(func.sum(Server.memory_mb), 0),
         func.coalesce(func.sum(Server.disk_mb), 0),
-    ).where(Server.node_id == node_id)
+    ).where(Server.node_id == node_id, Server.deleted_at.is_(None))
     if exclude_server_id is not None:
         stmt = stmt.where(Server.id != exclude_server_id)
     ram, disk = db.execute(stmt).one()

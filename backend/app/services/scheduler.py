@@ -109,6 +109,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await asyncio.to_thread(node_transfer.reset_interrupted)
         tasks.append(asyncio.create_task(scheduler_loop()))
         tasks.append(asyncio.create_task(auto_restart.loop()))
+        from app.services import deleted_servers
+
+        tasks.append(asyncio.create_task(deleted_servers.loop()))
         from app.api.backups import remote_loop
 
         tasks.append(asyncio.create_task(remote_loop()))

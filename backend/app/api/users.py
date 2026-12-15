@@ -257,7 +257,10 @@ def delete_user(user_id: uuid.UUID, request: Request, auth: Manage, db: DbSessio
     _guard_target(auth, user)
     _not_self(auth, user, "You cannot delete your own account.")
     if _owned(db, user):
-        raise _conflict("This user still owns servers. Transfer or delete them first.")
+        raise _conflict(
+            "This user still owns servers. Transfer or delete them first, "
+            "also in the list of deleted servers."
+        )
     _end_sessions(db, user)
     member_ids = select(ServerMember.id).where(ServerMember.user_id == user.id)
     db.execute(

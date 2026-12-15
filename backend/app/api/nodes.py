@@ -250,7 +250,8 @@ def _delete(db: Session, node_id: uuid.UUID, actor_id: uuid.UUID, ip: str) -> No
     node = _get_node(db, node_id)
     if db.scalar(select(Server.id).where(Server.node_id == node.id).limit(1)) is not None:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "This node still has servers. Delete them first."
+            status.HTTP_409_CONFLICT,
+            "This node still has servers. Delete them first, also in the list of deleted servers.",
         )
     name = node.name
     # Credentials and tokens are removed by ON DELETE CASCADE.

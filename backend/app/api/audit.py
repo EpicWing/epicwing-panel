@@ -35,7 +35,14 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "backups": ("server.backup.",),
     "ports": ("server.allocation.",),
     "domains": ("server.domain.",),
-    "server": ("server.create", "server.update", "server.install", "server.delete"),
+    "server": (
+        "server.create",
+        "server.update",
+        "server.install",
+        "server.delete",
+        "server.restore",
+        "server.purge",
+    ),
 }
 
 ActivityAccess = Annotated[ServerAccess, Depends(server_access(ServerPermission.SETTINGS_VIEW))]

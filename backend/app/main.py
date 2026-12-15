@@ -15,6 +15,7 @@ from app.api import (
     backups,
     card_backgrounds,
     console_ws,
+    deleted_servers,
     eggs,
     health,
     nodes,
@@ -30,6 +31,7 @@ from app.api.admin_mail import router as admin_mail_router
 from app.api.admin_notifications import router as admin_notifications_router
 from app.api.admin_storage import router as admin_storage_router
 from app.api.api_keys import router as api_keys_router
+from app.api.bulk_transfer import router as bulk_transfer_router
 from app.api.marketplace import router as marketplace_router
 from app.api.node_transfer import router as node_transfer_router
 from app.api.password_reset import router as password_reset_router
@@ -122,6 +124,7 @@ def create_app() -> FastAPI:
     app.include_router(eggs.router, prefix="/api")
     app.include_router(allocations.router, prefix="/api")
     app.include_router(servers.router, prefix="/api")
+    app.include_router(deleted_servers.router, prefix="/api")
     app.include_router(server_ddos.router, prefix="/api")
     app.include_router(server_members.router, prefix="/api")
     app.include_router(avatars.router, prefix="/api")
@@ -140,6 +143,7 @@ def create_app() -> FastAPI:
     app.include_router(panel.router, prefix="/api")
     app.include_router(marketplace_router, prefix="/api")
     app.include_router(node_transfer_router, prefix="/api")
+    app.include_router(bulk_transfer_router, prefix="/api")
     app.include_router(web_router, prefix="/api")
     app.include_router(web_node_router, prefix="/api")
     return app

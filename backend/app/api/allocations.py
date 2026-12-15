@@ -30,15 +30,15 @@ def _get_node(db: Session, node_id: uuid.UUID) -> Node:
 def list_allocations(node_id: uuid.UUID, _auth: ManageNodes, db: DbSession) -> list[AllocationOut]:
     _get_node(db, node_id)
     rows = db.execute(
-        select(Allocation, Server.name)
+        select(Allocation, Server.name, Server.deleted_at)
         .outerjoin(Server, Server.id == Allocation.server_id)
         .where(Allocation.node_id == node_id)
         .order_by(Allocation.port, Allocation.ip)
     ).all()
     outs = []
-    for allocation, server_name in rows:
+    for allocation, server_name, deleted_at in rows:
         out = AllocationOut.model_validate(allocation)
-        out.server_name = server_name
+        out.server_name = f"{server_name} (deleted)" if deleted_at else server_name
         outs.append(out)
     return outs
 

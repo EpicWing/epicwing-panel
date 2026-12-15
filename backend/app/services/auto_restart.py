@@ -155,7 +155,9 @@ async def run_due(
     """Starts all servers whose restart is due. Returns their IDs."""
     now = now or datetime.now(UTC)
     start = start or _perform_start
-    rows = db.scalars(select(Server).where(Server.restart_due_at.is_not(None))).all()
+    rows = db.scalars(
+        select(Server).where(Server.restart_due_at.is_not(None), Server.deleted_at.is_(None))
+    ).all()
     started: list[uuid.UUID] = []
     for server in rows:
         if _utc(server.restart_due_at) > now:

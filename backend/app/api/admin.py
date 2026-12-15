@@ -83,7 +83,9 @@ def _servers_per_node(db: Session) -> dict[uuid.UUID, tuple[int, int, int]]:
             func.count(),
             func.coalesce(func.sum(Server.memory_mb), 0),
             func.coalesce(func.sum(Server.disk_mb), 0),
-        ).group_by(Server.node_id)
+        )
+        .where(Server.deleted_at.is_(None))
+        .group_by(Server.node_id)
     ).all()
     return {node_id: (count, int(ram), int(disk)) for node_id, count, ram, disk in rows}
 
@@ -150,7 +152,9 @@ def overview(_auth: AdminAuth, db: DbSession) -> Overview:
     by_status = {
         status: count
         for status, count in db.execute(
-            select(Server.status, func.count()).group_by(Server.status)
+            select(Server.status, func.count())
+            .where(Server.deleted_at.is_(None))
+            .group_by(Server.status)
         ).all()
     }
     return Overview(
