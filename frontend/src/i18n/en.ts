@@ -636,7 +636,7 @@ export default {
     platformHints: {
       linux: "Run it as root on the node.",
       windows:
-        "Run it in PowerShell as administrator. Needs Windows 11 22H2 or newer, or Windows Server 2025. The node runs in its own WSL 2 Linux, and the ports of this node are opened in the Windows firewall.",
+        "Run it in PowerShell as administrator. Works on Windows 10 and 11 and on Windows Server 2019 or newer, also on a VPS. The node runs Windows eggs, and the ports of this node are opened in the Windows firewall.",
     },
     close: "Close",
     colName: "Name",

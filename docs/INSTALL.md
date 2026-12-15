@@ -241,7 +241,7 @@ sudo bash scripts/install-node.sh --panel https://panel.example.com \
 
 Docker must already be installed on the node.
 
-Windows nodes (Windows 11 22H2 or newer, Windows Server 2025) are set up with
+Windows nodes (Windows 10/11, Windows Server 2019 or newer) are set up with
 `scripts/install-windows.ps1`, see [WINDOWS.md](WINDOWS.md).
 
 # Updating
