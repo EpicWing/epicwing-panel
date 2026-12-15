@@ -90,3 +90,59 @@ jobs:
           if (@(Get-NetFirewallRule -Group EpicWing -ErrorAction SilentlyContinue).Count -ne 0) { throw 'firewall rules still there' }
           Stop-Process -Id $fake.Id
           'installer test passed'
+
+  # A real panel and a real Windows node on one machine, driven through the API.
+  e2e:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:root@127.0.0.1:5432/epicwing
+      EPICWING_SECRET_KEY: ci-secret-key-ci-secret-key-ci-secret-key-0123
+      EPICWING_ENCRYPTION_KEY: ci-encryption-key-ci-encryption-key-0123
+      EPICWING_PUBLIC_URL: http://127.0.0.1:8010
+      E2E_PASSWORD: ci-Password-123456
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: agent/go.sum
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build the agent
+        working-directory: agent
+        run: go build -ldflags "-X main.version=ci" -o "$env:RUNNER_TEMP\epicwing-agent.exe" .
+      - name: Start PostgreSQL
+        run: |
+          $svc = Get-Service -Name 'postgresql*'
+          Set-Service -InputObject $svc -StartupType Manual
+          Start-Service -InputObject $svc
+          & "$env:PGBIN\createdb.exe" -U postgres epicwing
+      - name: Set up the panel
+        working-directory: backend
+        run: |
+          pip install -q -e .
+          python -m alembic upgrade head
+          python -m app.seed_eggs
+          python -c "from sqlalchemy.orm import Session; from app.db import get_engine; from app.models import User; from app.security.passwords import hash_password; import os; s = Session(get_engine()); s.add(User(email='admin@example.com', password_hash=hash_password(os.environ['E2E_PASSWORD']), is_admin=True)); s.commit()"
+      - name: Start the panel
+        working-directory: backend
+        run: |
+          Start-Process python -ArgumentList '-m','uvicorn','app.main:app','--host','127.0.0.1','--port','8010' `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\panel.out" -RedirectStandardError "$env:RUNNER_TEMP\panel.log" -NoNewWindow
+          for ($i = 0; $i -lt 30; $i++) {
+            try { if ((Invoke-WebRequest http://127.0.0.1:8010/api/health -UseBasicParsing).StatusCode -eq 200) { 'panel up'; exit 0 } } catch {}
+            Start-Sleep 1
+          }
+          Get-Content "$env:RUNNER_TEMP\panel.log"
+          exit 1
+      - name: Node, egg, server, install, start, stop
+        run: |
+          pip install -q httpx
+          python scripts/tests/windows_e2e.py "$pwd\scripts\install-windows.ps1" "$env:RUNNER_TEMP\epicwing-agent.exe"
+      - name: Logs
+        if: always()
+        run: |
+          '--- agent ---'; Get-Content "$env:ProgramData\EpicWing\agent\agent.log" -Tail 80 -ErrorAction SilentlyContinue
+          '--- panel ---'; Get-Content "$env:RUNNER_TEMP\panel.log" -Tail 80 -ErrorAction SilentlyContinue
