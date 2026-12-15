@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import contextlib
+import logging
 import re
 import uuid
 from collections import defaultdict
@@ -38,6 +39,7 @@ from app.security.sessions import AuthContext
 from app.services import (
     audit,
     card_backgrounds,
+    config_files,
     deleted_servers,
     lifecycle,
     node_limits,
@@ -56,6 +58,7 @@ from app.services.web import (
     web_ready,
 )
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/servers", tags=["servers"])
 
 ManageServers = Annotated[AuthContext, Depends(require(Permission.PROJECTS_MANAGE))]
@@ -684,6 +687,36 @@ def _report_failure(
     )
 
 
+async def _apply_config_files(db: Session, server: Server) -> None:
+    """Writes the values of the egg's config files (port, variables) into the server's
+    files before it starts. Problems are logged and never stop the start."""
+    egg = db.get(Egg, server.egg_id)
+    files = config_files.parse_spec(egg.config if egg else None)
+    if not files:
+        return
+    out = _outs(db, [server], reveal_secrets=True)[0]
+    primary = out.allocations[0] if out.allocations else None
+    ctx = config_files.Context(
+        ip=primary.ip if primary else None,
+        port=primary.port if primary else None,
+        memory_mb=server.memory_mb,
+        variables=dict(out.variables),
+    )
+    name = lifecycle.container_name(server.id)
+
+    async def send(action: str, params: dict[str, Any]) -> tuple[bool, dict[str, Any], str]:
+        result = await _send(server, action, {"name": name, **params})
+        return result.ok, result.data or {}, result.error or ""
+
+    try:
+        notes = await config_files.apply_all(send, files, ctx)
+    except Exception:
+        log.exception("config files of server %s could not be written", server.id)
+        return
+    for note in notes:
+        log.info("server %s config file %s", server.id, note)
+
+
 async def _recreate_container(db: Session, server: Server) -> None:
     """Creates the container again from the current state (variables, ports, image).
     The data folder stays, only the container is replaced."""
@@ -730,12 +763,14 @@ async def perform_power(db: Session, server: Server, action: str) -> None:
             if action == "restart":
                 await _agent(server, "container.stop", stop_params)
                 _set_status(db, server, "starting")
+                await _apply_config_files(db, server)
                 await _recreate_container(db, server)
                 await _agent(server, "container.start")
             elif action == "stop":
                 await _agent(server, "container.stop", stop_params)
             else:
                 if action == "start":
+                    await _apply_config_files(db, server)
                     await _recreate_container(db, server)
                 await _agent(server, f"container.{action}")
 

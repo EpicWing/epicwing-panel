@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- The config files of an egg are applied before every start, as Pterodactyl does: for example the port of the allocation goes into `server.properties`, so a Minecraft server on another port than 25565 is reachable. Supported are the parsers properties, ini, file, json and yaml. xml (Space Engineers) is not supported yet and is skipped. If a file cannot be read or written, the server still starts and the panel log says why
 - Agent: after the panel moved to another address, the agent could stay on a connection to the old machine and not reconnect. Every attempt now opens a new connection and looks up the name again
 
 ### Update
