@@ -42,6 +42,8 @@ type policyFile struct {
 	BindIP        string              `json:"bind_ip"`
 	DataDir       string              `json:"data_dir"`
 	Web           *webPolicyFile      `json:"web"`
+	// Runtime "process" runs servers as plain processes (Windows), "" or "docker" in Docker.
+	Runtime string `json:"runtime"`
 }
 
 // loadContainerPolicy reads policy.json next to the config file.
@@ -82,6 +84,14 @@ func loadPolicyFile(file string) ContainerPolicy {
 	if p.DataDir == "" {
 		p.DataDir = defaultDataDir
 	}
+	switch p.Runtime {
+	case "":
+		p.Runtime = defaultRuntime
+	case "docker", "process":
+	default:
+		log.Printf("invalid runtime in %s, creating containers is disabled", file)
+		return deny
+	}
 	if !validDataDir(p.DataDir) {
 		log.Printf("invalid data_dir in %s, creating containers is disabled", file)
 		return deny
@@ -100,6 +110,7 @@ func loadPolicyFile(file string) ContainerPolicy {
 		ImageDigests:  p.ImageDigests,
 		BindIP:        p.BindIP,
 		DataDir:       p.DataDir,
+		Runtime:       p.Runtime,
 	}
 }
 

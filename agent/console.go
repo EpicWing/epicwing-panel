@@ -10,8 +10,6 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
@@ -230,21 +228,13 @@ func (c *consoleManager) watchLoop(ctx context.Context, name string, w *consoleW
 
 // stream runs one docker logs call and forwards its output until it ends.
 func (c *consoleManager) stream(ctx context.Context, name string, args []string) {
-	cmd := exec.CommandContext(ctx, "docker", args...)
-	pr, pw, err := os.Pipe()
+	pr, wait, err := dockerStream(ctx, args...)
 	if err != nil {
 		log.Printf("console of %s: %v", name, err)
 		return
 	}
 	defer pr.Close()
-	cmd.Stdout, cmd.Stderr = pw, pw
-	if err := cmd.Start(); err != nil {
-		pw.Close()
-		log.Printf("console of %s: %v", name, err)
-		return
-	}
-	pw.Close()
-	defer func() { _ = cmd.Wait() }()
+	defer wait()
 
 	buf := make([]byte, consoleChunkBytes)
 	var pending []byte
@@ -257,9 +247,6 @@ func (c *consoleManager) stream(ctx context.Context, name string, args []string)
 		}
 		pending = append([]byte(nil), tail...)
 		if err != nil {
-			if !errors.Is(err, io.EOF) {
-				_ = cmd.Process.Kill()
-			}
 			return
 		}
 	}
@@ -274,19 +261,15 @@ func watchEvents(ctx context.Context, send func(map[string]any)) {
 }
 
 func runEvents(ctx context.Context, send func(map[string]any)) {
-	cmd := exec.CommandContext(ctx, "docker", "events",
+	out, wait, err := dockerStream(ctx, "events",
 		"--filter", "type=container",
 		"--filter", "label="+managedLabel+"=true",
 		"--format", "{{json .}}")
-	out, err := cmd.StdoutPipe()
 	if err != nil {
 		log.Printf("docker events: %v", err)
 		return
 	}
-	if err := cmd.Start(); err != nil {
-		log.Printf("docker events: %v", err)
-		return
-	}
+	defer wait()
 	go syncStates(ctx, send)
 	scanner := bufio.NewScanner(out)
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
@@ -298,7 +281,6 @@ func runEvents(ctx context.Context, send func(map[string]any)) {
 			}
 		}
 	}
-	_ = cmd.Wait()
 }
 
 const dockerSocket = "/var/run/docker.sock"
@@ -315,6 +297,9 @@ func (c *consoleManager) Input(ctx context.Context, name, data string) error {
 	}
 	if state != "running" {
 		return errors.New("the container is not running")
+	}
+	if engine != nil {
+		return engine.writeStdin(name, data+"\n")
 	}
 	return attachWrite(ctx, dockerSocket, name, data+"\n")
 }

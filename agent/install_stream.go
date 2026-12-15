@@ -87,11 +87,16 @@ func (m *containerManager) installStream(ctx context.Context, spec InstallSpec, 
 		so = io.MultiWriter(&out, cw)
 		se = io.MultiWriter(&errOut, cw)
 	}
-	cmd := exec.CommandContext(ctx, "docker", args...)
-	cmd.Stdin = strings.NewReader(spec.InstallScript)
-	cmd.Stdout = so
-	cmd.Stderr = se
-	runErr := cmd.Run()
+	var runErr error
+	if engine != nil {
+		runErr = engine.install(ctx, spec, so, se)
+	} else {
+		cmd := exec.CommandContext(ctx, "docker", args...)
+		cmd.Stdin = strings.NewReader(spec.InstallScript)
+		cmd.Stdout = so
+		cmd.Stderr = se
+		runErr = cmd.Run()
+	}
 	if cw != nil {
 		cw.Flush()
 	}

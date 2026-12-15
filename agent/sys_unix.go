@@ -82,3 +82,13 @@ func readMeminfo() (totalKB, availKB uint64, err error) {
 	defer f.Close()
 	return parseMeminfo(f)
 }
+
+const (
+	defaultDataDir = "/var/lib/epicwing/servers"
+	defaultRuntime = "docker"
+)
+
+// runAsService is only used on Windows.
+func runAsService(string) (bool, error) { return false, nil }
+
+const defaultConfigPath = "/etc/epicwing-agent/config.json"

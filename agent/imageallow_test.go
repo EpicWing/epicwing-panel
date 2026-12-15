@@ -1,3 +1,5 @@
+//go:build !windows
+
 package main
 
 import "testing"
@@ -14,6 +16,22 @@ func TestImageAllowed(t *testing.T) {
 		"docker.io/library/alpine:3":         false,
 	}
 	for image, want := range cases {
+		if got := imageAllowed(allowed, image); got != want {
+			t.Errorf("imageAllowed(%q) = %v, want %v", image, got, want)
+		}
+	}
+}
+
+func TestImageAllowedTagWildcard(t *testing.T) {
+	allowed := []string{"epicwing/windows:*"}
+	for image, want := range map[string]bool{
+		"epicwing/windows:java21":       true,
+		"epicwing/windows:":             false,
+		"epicwing/windows":              false,
+		"epicwing/windows-x:java21":     false,
+		"epicwing/windows:java21@sha25": false,
+		"evil/epicwing/windows:java21":  false,
+	} {
 		if got := imageAllowed(allowed, image); got != want {
 			t.Errorf("imageAllowed(%q) = %v, want %v", image, got, want)
 		}

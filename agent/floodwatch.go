@@ -5,8 +5,6 @@ import (
 	"context"
 	"io"
 	"log"
-	"os"
-	"os/exec"
 	"sync"
 	"time"
 )
@@ -55,20 +53,12 @@ func (c *consoleManager) ensureFloodWatch(name string) {
 }
 
 func runFloodWatch(ctx context.Context, name string) {
-	cmd := exec.CommandContext(ctx, "docker", "logs", "--follow", "--since", sinceArg(time.Now()), name)
-	pr, pw, err := os.Pipe()
+	out, wait, err := dockerStream(ctx, "logs", "--follow", "--since", sinceArg(time.Now()), name)
 	if err != nil {
 		log.Printf("flood watch of %s: %v", name, err)
 		return
 	}
-	defer pr.Close()
-	cmd.Stdout, cmd.Stderr = pw, pw
-	if err := cmd.Start(); err != nil {
-		pw.Close()
-		log.Printf("flood watch of %s: %v", name, err)
-		return
-	}
-	pw.Close()
-	defer func() { _ = cmd.Wait() }()
-	feedFlood(pr, name, consoleFlood)
+	defer wait()
+	defer out.Close()
+	feedFlood(out, name, consoleFlood)
 }

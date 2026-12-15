@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 )
 
-const defaultConfigPath = "/etc/epicwing-agent/config.json"
+// defaultConfigPath is in sys_unix.go and sys_windows.go.
 
 var errConfigExists = errors.New("config file already exists, refusing to overwrite the key")
 

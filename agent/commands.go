@@ -64,7 +64,17 @@ func cmdRun(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	cfg, key, err := loadConfig(*cfgPath)
+	if handled, err := runAsService(*cfgPath); handled {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return runAgent(ctx, *cfgPath)
+}
+
+// runAgent connects to the panel and keeps the connection until ctx ends.
+func runAgent(ctx context.Context, cfgPath string) error {
+	cfg, key, err := loadConfig(cfgPath)
 	if err != nil {
 		return err
 	}
@@ -72,9 +82,9 @@ func cmdRun(args []string) error {
 	if err != nil {
 		return err
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	if err := startEngine(ctx); err != nil {
+		return err
+	}
 
 	s := &sampler{}
 	_, _ = s.cpuPercent() // prime the CPU counters

@@ -15,6 +15,12 @@ func imageAllowed(allowed []string, image string) bool {
 		if ok && strings.Contains(prefix, "/") && strings.HasPrefix(image, prefix+"/") {
 			return true
 		}
+		// "repo:*" allows every tag of exactly that repository.
+		if repo, ok := strings.CutSuffix(entry, ":*"); ok && strings.Contains(repo, "/") {
+			if tag, ok := strings.CutPrefix(image, repo+":"); ok && tag != "" && !strings.ContainsAny(tag, "/:@") {
+				return true
+			}
+		}
 	}
 	return false
 }

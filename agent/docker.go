@@ -26,7 +26,6 @@ const (
 	stopGraceSecs  = 30
 	containerHome  = "/home/container"
 	installerRoot  = "/mnt/server"
-	defaultDataDir = "/var/lib/epicwing/servers"
 )
 
 var (
@@ -80,6 +79,7 @@ type ContainerPolicy struct {
 	BindIP        string
 	DataDir       string
 	Web           WebPolicy
+	Runtime       string
 }
 
 type dockerRunner func(ctx context.Context, args ...string) (string, error)
@@ -153,6 +153,9 @@ func runDocker(ctx context.Context, args ...string) (string, error) {
 func runDockerTimeout(ctx context.Context, timeout time.Duration, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+	if engine != nil {
+		return engine.run(ctx, args...)
+	}
 	var out, errOut bytes.Buffer
 	cmd := exec.CommandContext(ctx, "docker", args...)
 	cmd.Stdout = &out
@@ -210,11 +213,17 @@ func (m *containerManager) Install(ctx context.Context, spec InstallSpec) (strin
 	ctx, cancel := context.WithTimeout(ctx, installTimeout)
 	defer cancel()
 	var out, errOut bytes.Buffer
-	cmd := exec.CommandContext(ctx, "docker", args...)
-	cmd.Stdin = strings.NewReader(spec.InstallScript)
-	cmd.Stdout = &out
-	cmd.Stderr = &errOut
-	if err := cmd.Run(); err != nil {
+	var runErr error
+	if engine != nil {
+		runErr = engine.install(ctx, spec, &out, &errOut)
+	} else {
+		cmd := exec.CommandContext(ctx, "docker", args...)
+		cmd.Stdin = strings.NewReader(spec.InstallScript)
+		cmd.Stdout = &out
+		cmd.Stderr = &errOut
+		runErr = cmd.Run()
+	}
+	if err := runErr; err != nil {
 		logs := strings.TrimSpace(out.String() + "\n" + errOut.String())
 		if len(logs) > 4000 {
 			logs = logs[len(logs)-4000:]
@@ -404,6 +413,12 @@ func (m *containerManager) Create(ctx context.Context, spec ContainerSpec) (stri
 	if err := m.ensureImage(ctx, m.pinned(spec.Image)); err != nil {
 		return "", err
 	}
+	if engine != nil {
+		if spec.Web {
+			return "", errors.New("web hosting is not available on this node")
+		}
+		return engine.create(ctx, spec)
+	}
 	if spec.Web {
 		return m.createWeb(ctx, spec)
 	}
@@ -565,6 +580,9 @@ func (m *containerManager) StopWithCommand(ctx context.Context, name, command st
 func (m *containerManager) writeLine(ctx context.Context, name, line string) error {
 	if m.inputWriter != nil {
 		return m.inputWriter(ctx, name, line)
+	}
+	if engine != nil {
+		return engine.writeStdin(name, line+"\n")
 	}
 	return attachWrite(ctx, dockerSocket, name, line+"\n")
 }

@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"io/fs"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -149,7 +151,8 @@ func (c *consoleManager) measureDisk(name string) int64 {
 	path := c.containers.dataPath(name)
 	output, err := exec.Command("du", "-sb", path).Output()
 	if err != nil {
-		return 0
+		// No du (Windows): add up the file sizes.
+		return walkSize(path)
 	}
 	value := strings.Fields(string(output))
 	if len(value) == 0 {
@@ -160,4 +163,20 @@ func (c *consoleManager) measureDisk(name string) int64 {
 		return 0
 	}
 	return bytes
+}
+
+func walkSize(path string) int64 {
+	var total int64
+	_ = filepath.WalkDir(path, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.Type().IsRegular() {
+			if info, err := d.Info(); err == nil {
+				total += info.Size()
+			}
+		}
+		return nil
+	})
+	return total
 }
