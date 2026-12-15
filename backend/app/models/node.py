@@ -25,6 +25,8 @@ class Node(Base):
     ram_limit_mb: Mapped[int | None] = mapped_column(Integer)
     disk_limit_mb: Mapped[int | None] = mapped_column(Integer)
     agent_version: Mapped[str | None] = mapped_column(String(32))
+    # "linux" (Docker) or "windows" (process engine), reported by the agent.
+    platform: Mapped[str] = mapped_column(String(16), default="linux", server_default="linux")
     port_range_start: Mapped[int] = mapped_column(Integer)
     port_range_end: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

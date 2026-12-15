@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 // defaultConfigPath is in sys_unix.go and sys_windows.go.
@@ -73,7 +74,9 @@ func loadConfig(path string) (Config, ed25519.PrivateKey, error) {
 	if err != nil {
 		return c, nil, err
 	}
-	if info.Mode().Perm()&0o077 != 0 {
+	// Windows has no mode bits: there the installer limits the folder to SYSTEM and
+	// administrators.
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
 		return c, nil, fmt.Errorf("%s is readable by others (mode %o), expected 0600", path, info.Mode().Perm())
 	}
 	data, err := os.ReadFile(path)

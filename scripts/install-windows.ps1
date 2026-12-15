@@ -236,7 +236,10 @@ function Invoke-EpicWingNode {
     Say 'Starting the service'
     Install-Service
     Start-Service -Name $ServiceName
-    if (-not (Wait-Running)) {
+    # A service that stops again right away (wrong config, no network) shows up
+    # here and not only later in the panel.
+    if ((Wait-Running)) { Start-Sleep -Seconds 3 }
+    if ((Get-Service -Name $ServiceName).Status -ne 'Running') {
         Show-LogTail
         throw 'The service did not start. The log above says why.'
     }

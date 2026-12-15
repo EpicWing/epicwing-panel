@@ -20,6 +20,7 @@ type heartbeat struct {
 	RAMUsedMB    int64   `json:"ram_used_mb"`
 	DiskUsedMB   int64   `json:"disk_used_mb"`
 	AgentVersion string  `json:"agent_version"`
+	Platform     string  `json:"platform"`
 }
 
 // sampler remembers the last CPU counters, because the load is a difference
@@ -123,5 +124,14 @@ func (s *sampler) heartbeat() (heartbeat, error) {
 		RAMUsedMB:    int64(ramUsedKB / 1024),
 		DiskUsedMB:   diskUsed,
 		AgentVersion: version,
+		Platform:     nodePlatform(),
 	}, nil
+}
+
+// nodePlatform tells the panel which eggs fit: Docker images or Windows processes.
+func nodePlatform() string {
+	if engine != nil {
+		return "windows"
+	}
+	return "linux"
 }

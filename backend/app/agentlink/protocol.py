@@ -85,6 +85,7 @@ class Heartbeat(BaseModel):
     ram_used_mb: int = Field(ge=0, le=100_000_000)
     disk_used_mb: int = Field(ge=0, le=1_000_000_000)
     agent_version: str | None = Field(default=None, max_length=32)
+    platform: Literal["linux", "windows"] | None = None
 
 
 def auth_message(node_id: uuid.UUID, nonce: bytes) -> bytes:

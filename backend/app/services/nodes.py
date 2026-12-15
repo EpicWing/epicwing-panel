@@ -97,3 +97,16 @@ def display_status(node: Node) -> str:
     if beat.tzinfo is None:
         beat = beat.replace(tzinfo=UTC)
     return "online" if datetime.now(UTC) - beat <= HEARTBEAT_TIMEOUT else "offline"
+
+
+WINDOWS_IMAGE_PREFIX = "epicwing/windows:"
+
+
+def image_mismatch(platform: str | None, image: str) -> str | None:
+    """Why the image cannot run on a node of this platform, or None when it can."""
+    windows_image = image.startswith(WINDOWS_IMAGE_PREFIX)
+    if (platform or "linux") == "windows" and not windows_image:
+        return "This node runs Windows. Choose a Windows egg (image epicwing/windows:...)."
+    if (platform or "linux") != "windows" and windows_image:
+        return "This egg is for Windows nodes. Choose a Linux node for it."
+    return None

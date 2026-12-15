@@ -51,6 +51,8 @@ def _mark_online(db: Session, node_id: uuid.UUID, beat: protocol.Heartbeat | Non
             node.disk_total_mb = beat.disk_total_mb
             if beat.agent_version:
                 node.agent_version = beat.agent_version
+            if beat.platform:
+                node.platform = beat.platform
     db.commit()
 
 

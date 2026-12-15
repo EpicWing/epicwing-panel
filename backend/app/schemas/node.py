@@ -74,6 +74,7 @@ class NodeOut(BaseModel):
     ram_limit_mb: int | None = None
     disk_limit_mb: int | None = None
     agent_version: str | None
+    platform: str = "linux"
     port_range_start: int
     port_range_end: int
     created_at: datetime

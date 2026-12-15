@@ -47,6 +47,7 @@ from app.services import (
     transfer,
     web_sync,
 )
+from app.services import nodes as nodes_service
 from app.services import rules as rule_engine
 from app.services import startup as startup_service
 from app.services.agent_errors import AgentFailure
@@ -283,6 +284,8 @@ def create_server(
         raise _not_found("Egg not found.")
     if egg_web_config(egg) is not None and not web_ready(node_settings(db, node.id)):
         raise _conflict("This egg is for web servers, but web hosting is off on this node.")
+    if reason := nodes_service.image_mismatch(node.platform, body.image or egg.docker_image):
+        raise _conflict(reason)
     egg_variables = list(db.scalars(select(EggVariable).where(EggVariable.egg_id == egg.id)))
     _check_values(egg_variables, body.variables, fill_defaults=True)
     node_limits.check_fits(db, node, body.memory_mb, body.disk_mb)
@@ -391,6 +394,12 @@ def update_server(
     _check_update_rights(auth, set(data))
     if {"card_background_mode", "card_background_key"} & set(data):
         _check_card_background(server, data)
+    if data.get("image"):
+        node = db.get(Node, server.node_id)
+        if node is not None and (
+            reason := nodes_service.image_mismatch(node.platform, data["image"])
+        ):
+            raise _conflict(reason)
     if {"memory_mb", "disk_mb"} & set(data):
         node = db.get(Node, server.node_id)
         if node is not None:
