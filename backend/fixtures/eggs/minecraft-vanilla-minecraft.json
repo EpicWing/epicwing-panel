@@ -12,7 +12,7 @@
     "ghcr.io/pyrodactyl-oss/images:java_25": "ghcr.io/pyrodactyl-oss/images:java_25"
   },
   "file_denylist": [],
-  "startup": "java -Xms128M -XX:MaxRAMPercentage=95.0 -jar {{SERVER_JARFILE}}",
+  "startup": "java -Xms128M -XX:MaxRAMPercentage=80.0 -jar {{SERVER_JARFILE}}",
   "config": {
     "files": "{\n    \"server.properties\": {\n        \"parser\": \"properties\",\n        \"find\": {\n            \"server-ip\": \"0.0.0.0\",\n            \"server-port\": \"{{server.build.default.port}}\",\n            \"query.port\": \"{{server.build.default.port}}\"\n        }\n    }\n}",
     "startup": "{\n    \"done\": \")! For help, type \"\n}",
