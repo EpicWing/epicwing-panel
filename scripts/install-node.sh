@@ -569,10 +569,15 @@ fi
 
 echo
 echo "Done. The node should show as online in the panel."
-echo "Open the ports of your game servers in the firewall, for example:"
-echo "  ufw allow 7777/udp"
-echo "Docker publishes ports itself. If a server is not reachable although it runs,"
-echo "check: iptables -S DOCKER-USER"
+if [ "$IS_WSL" -eq 1 ]; then
+  # On Windows the Hyper-V firewall is in front, install-windows.ps1 opens the ports there.
+  echo "The Windows installer opens the game ports in the Hyper-V firewall."
+else
+  echo "Open the ports of your game servers in the firewall, for example:"
+  echo "  ufw allow 7777/udp"
+  echo "Docker publishes ports itself. If a server is not reachable although it runs,"
+  echo "check: iptables -S DOCKER-USER"
+fi
 if [ "$WEB_ENABLED" = "true" ]; then
   echo
   echo "Web hosting: open 80/tcp and 443/tcp in the firewall, Let's Encrypt needs both:"

@@ -184,20 +184,22 @@ function Invoke-EpicWingWindows {
         if ($cred) {
             try {
                 $trigger = New-ScheduledTaskTrigger -AtStartup
+                # CIM cmdlets report errors as non-terminating, so -ErrorAction Stop is needed for the catch.
                 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
-                    -User $cred.UserName -Password $cred.GetNetworkCredential().Password -RunLevel Highest | Out-Null
+                    -User $cred.UserName -Password $cred.GetNetworkCredential().Password -RunLevel Highest -ErrorAction Stop | Out-Null
                 Note 'The node starts when Windows boots.'
             } catch {
                 Warn "Windows did not accept the account ($($_.Exception.Message))."
+                Note 'With a Microsoft account this is the password of the account, not the PIN.'
                 $cred = $null
             }
         }
         if (-not $cred) {
             $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
-            Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -RunLevel Highest | Out-Null
+            Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -RunLevel Highest -ErrorAction Stop | Out-Null
             Warn 'The node starts when you log in and stops when you log out.'
         }
-        Start-ScheduledTask -TaskName $TaskName
+        Start-ScheduledTask -TaskName $TaskName -ErrorAction Stop
     }
 
     $setupScript = @'
