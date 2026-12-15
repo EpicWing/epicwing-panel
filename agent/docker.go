@@ -22,10 +22,10 @@ const (
 	installTimeout = 30 * time.Minute
 	// pullTimeout is for pulling a missing image before docker create. Images of game
 	// servers are often more than a gigabyte, far beyond dockerTimeout.
-	pullTimeout    = 30 * time.Minute
-	stopGraceSecs  = 30
-	containerHome  = "/home/container"
-	installerRoot  = "/mnt/server"
+	pullTimeout   = 30 * time.Minute
+	stopGraceSecs = 30
+	containerHome = "/home/container"
+	installerRoot = "/mnt/server"
 )
 
 var (

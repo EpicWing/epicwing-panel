@@ -1,0 +1,35 @@
+name: Windows agent
+
+on:
+  push:
+    paths: ["agent/**", "scripts/install-windows*.ps1", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  agent:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: agent/go.sum
+      - name: Vet
+        run: go vet .
+      - name: Tests (process engine, job objects, Java and a real Minecraft server)
+        env:
+          EPICWING_E2E: "1"
+        run: go test -count=1 -v -timeout 25m .
+      - name: Build
+        run: go build -o epicwing-agent.exe .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: epicwing-agent-windows
+          path: agent/epicwing-agent.exe
