@@ -714,7 +714,9 @@ async def _apply_config_files(db: Session, server: Server) -> None:
         log.exception("config files of server %s could not be written", server.id)
         return
     for note in notes:
-        log.info("server %s config file %s", server.id, note)
+        # Failures must show up in the journal, the default log level hides info.
+        level = logging.INFO if note.endswith(": updated") else logging.WARNING
+        log.log(level, "server %s config file %s", server.id, note)
 
 
 async def _recreate_container(db: Session, server: Server) -> None:
