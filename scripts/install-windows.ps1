@@ -93,11 +93,14 @@ function Invoke-EpicWingWindows {
         $env:WSLENV = (@($Pass | ForEach-Object { "$_/u" }) + @($old) | Where-Object { $_ }) -join ':'
         $env:WSL_UTF8 = '1'
         $ErrorActionPreference = 'Continue'
+        $oldEncoding = [Console]::OutputEncoding
+        [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
         try {
             # Out-Host shows the output and keeps it out of the return value.
             & wsl.exe -d $Distro -u root --exec /bin/bash $linux | Out-Host
             $code = $LASTEXITCODE
         } finally {
+            [Console]::OutputEncoding = $oldEncoding
             $env:WSLENV = $old
             Remove-Item -Force -ErrorAction SilentlyContinue $file
         }
