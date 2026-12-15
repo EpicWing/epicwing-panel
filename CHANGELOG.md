@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.5.1-beta (2026-12-15)
+
+A small release: Java servers get more room outside the heap, and nodes are ready for the updated marketplace.
+
+### What's new
+
+- Minecraft eggs start Java with `-XX:MaxRAMPercentage=80.0` instead of `95.0`. Containers run without swap, so at 95 % there was too little memory left for Metaspace and network buffers and a busy server could be killed with exit code 137. A migration changes existing eggs that still use `MaxRAMPercentage=95.0` or `-Xmx{{SERVER_MEMORY}}M` (the whole limit). Servers keep their own startup command, so running servers are not touched. To change one, edit its startup command under Launch and restart it
+- The Pterodactyl egg images moved from `ghcr.io/ptero-eggs` to `ghcr.io/pterodactyl`, the old place is archived and gets no updates. New nodes allow both. `install.sh update node` adds `ghcr.io/pterodactyl/*` to `allowed_images` in an existing `policy.json` (with a backup of the file) and restarts the agent
+- Phones: larger touch targets, and inputs use 16px text so the browser does not zoom in
+
+### Marketplace
+
+The official catalog was updated at the same time. It is loaded by every panel, so this needs no panel update, but installing from it needs the node update above.
+
+- 42 templates follow the Pterodactyl eggs to the new image place and get a new patch version
+- New: Minecraft Paper, Purpur, Fabric, NeoForge, Velocity and Bedrock, Unturned, Don't Starve Together and Arma Reforger
+- Java templates use 80 % of the memory limit for the heap
+- The Velocity template creates a random forwarding secret. Upstream derives it from the install time, which can be guessed
+
+### Update
+
+Panel (makes a database backup first). This release has one database migration, it only changes the startup command of eggs.
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update panel
+```
+
+Nodes, so they can run templates with the new images:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update node
+```
+
+The agent itself has no changes.
+
 ## 0.5.0-beta (2026-12-09)
 
 ### What's new
