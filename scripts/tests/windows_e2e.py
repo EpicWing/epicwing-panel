@@ -74,6 +74,8 @@ def main() -> None:
         "EPICWING_PORTS": "25000-25100",
         "EPICWING_AGENT_FILE": agent,
     }
+    # Like a user who opens Windows PowerShell: no module path of PowerShell 7.
+    env.pop("PSModulePath", None)
     command = f"Get-Content -Raw '{script}' | Invoke-Expression"
     subprocess.run(["powershell", "-NoProfile", "-Command", command], env=env, check=True)
 

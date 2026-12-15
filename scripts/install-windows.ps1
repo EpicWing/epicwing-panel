@@ -105,14 +105,10 @@ function Invoke-EpicWingNode {
     # Only SYSTEM and administrators may read the agent folder: config.json holds
     # the key the node logs in with.
     function Protect-Folder([string]$Path) {
-        $acl = New-Object Security.AccessControl.DirectorySecurity
-        $acl.SetAccessRuleProtection($true, $false)
-        foreach ($sid in 'S-1-5-18', 'S-1-5-32-544') {
-            $who = (New-Object Security.Principal.SecurityIdentifier $sid)
-            $rule = New-Object Security.AccessControl.FileSystemAccessRule($who, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')
-            $acl.AddAccessRule($rule)
-        }
-        Set-Acl -LiteralPath $Path -AclObject $acl
+        # icacls instead of Set-Acl: the security module of PowerShell does not always
+        # load, for example when Windows PowerShell is started from PowerShell 7.
+        & icacls.exe $Path /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Could not protect $Path (icacls exit code $LASTEXITCODE)." }
     }
 
     function Write-Policy {
