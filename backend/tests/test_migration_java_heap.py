@@ -24,7 +24,8 @@ def test_only_eggs_with_95_percent_change():
             sa.text(
                 "INSERT INTO eggs VALUES "
                 "('paper', 'java -Xms128M -XX:MaxRAMPercentage=95.0 -jar s.jar'), "
-                "('own', 'java -Xmx6G -jar s.jar'), ('node', 'node index.js')"
+                "('own', 'java -Xmx6G -jar s.jar'), ('node', 'node index.js'), "
+                "('velocity', 'java -Xms128M -Xmx{{SERVER_MEMORY}}M -jar v.jar')"
             )
         )
         conn.execute(
@@ -40,4 +41,5 @@ def test_only_eggs_with_95_percent_change():
     assert eggs["paper"] == "java -Xms128M -XX:MaxRAMPercentage=80.0 -jar s.jar"
     assert eggs["own"] == "java -Xmx6G -jar s.jar"
     assert eggs["node"] == "node index.js"
+    assert eggs["velocity"] == "java -Xms128M -XX:MaxRAMPercentage=80.0 -jar v.jar"
     assert "MaxRAMPercentage=95.0" in server
