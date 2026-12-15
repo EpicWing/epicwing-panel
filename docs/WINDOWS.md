@@ -36,8 +36,9 @@ What it does, in this order:
 1. Installs WSL if it is missing. Windows has to restart then, run the command
    again afterwards
 2. Updates WSL to 2.4.4 or newer
-3. Sets `networkingMode=mirrored` in `.wslconfig` in your user folder (a backup of
-   the old file stays next to it). If other WSL distributions are running, it asks
+3. Sets `networkingMode=mirrored` and `hostAddressLoopback=true` in `.wslconfig`
+   in your user folder (a backup of the old file stays next to it). The second one
+   lets this PC reach its own game servers, so you can play on them yourself. If other WSL distributions are running, it asks
    before WSL restarts
 4. Creates the WSL distribution `EpicWing` and turns on systemd in it
 5. Runs the normal Linux installer inside it: Docker, the agent, enrollment

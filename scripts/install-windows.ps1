@@ -122,27 +122,41 @@ function Invoke-EpicWingWindows {
         $path = Join-Path $env:USERPROFILE '.wslconfig'
         $lines = New-Object System.Collections.Generic.List[string]
         if (Test-Path $path) { (Get-Content -LiteralPath $path) | ForEach-Object { $lines.Add($_) } }
-        $wanted = [ordered]@{ networkingMode = 'mirrored' }
+        $wsl2 = [ordered]@{ networkingMode = 'mirrored' }
         if ($env:EPICWING_WSL_MEMORY) {
             if ($env:EPICWING_WSL_MEMORY -notmatch '^\d+(GB|MB)$') { throw 'EPICWING_WSL_MEMORY must look like 16GB or 8192MB.' }
-            $wanted['memory'] = $env:EPICWING_WSL_MEMORY
+            $wsl2['memory'] = $env:EPICWING_WSL_MEMORY
         }
-        $start = -1
-        for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i].Trim() -ieq '[wsl2]') { $start = $i; break } }
-        if ($start -lt 0) { $lines.Add('[wsl2]'); $start = $lines.Count - 1 }
-        $end = $lines.Count
-        for ($i = $start + 1; $i -lt $lines.Count; $i++) { if ($lines[$i].Trim().StartsWith('[')) { $end = $i; break } }
+        # hostAddressLoopback lets Windows itself reach the game servers on its own LAN
+        # address, so the owner can play on a server of this PC.
+        $wanted = [ordered]@{
+            'wsl2'         = $wsl2
+            'experimental' = [ordered]@{ hostAddressLoopback = 'true' }
+        }
         $changed = $false
-        foreach ($key in $wanted.Keys) {
-            $value = $wanted[$key]
-            $found = $false
-            for ($i = $start + 1; $i -lt $end; $i++) {
-                if ($lines[$i] -match "^\s*$key\s*=\s*(.*)$") {
-                    $found = $true
-                    if ($Matches[1].Trim() -ne $value) { $lines[$i] = "$key=$value"; $changed = $true }
-                }
+        foreach ($section in $wanted.Keys) {
+            $start = -1
+            for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i].Trim() -ieq "[$section]") { $start = $i; break } }
+            if ($start -lt 0) {
+                if ($lines.Count -gt 0 -and $lines[$lines.Count - 1].Trim() -ne '') { $lines.Add('') }
+                $lines.Add("[$section]"); $start = $lines.Count - 1
             }
-            if (-not $found) { $lines.Insert($end, "$key=$value"); $end++; $changed = $true }
+            $end = $lines.Count
+            for ($i = $start + 1; $i -lt $lines.Count; $i++) { if ($lines[$i].Trim().StartsWith('[')) { $end = $i; break } }
+            # New keys go after the last non-empty line of the section.
+            $insert = $end
+            while ($insert -gt $start + 1 -and $lines[$insert - 1].Trim() -eq '') { $insert-- }
+            foreach ($key in $wanted[$section].Keys) {
+                $value = $wanted[$section][$key]
+                $found = $false
+                for ($i = $start + 1; $i -lt $end; $i++) {
+                    if ($lines[$i] -match "^\s*$key\s*=\s*(.*)$") {
+                        $found = $true
+                        if ($Matches[1].Trim() -ne $value) { $lines[$i] = "$key=$value"; $changed = $true }
+                    }
+                }
+                if (-not $found) { $lines.Insert($insert, "$key=$value"); $insert++; $end++; $changed = $true }
+            }
         }
         if ($changed) {
             if (Test-Path $path) { Copy-Item -LiteralPath $path -Destination "$path.bak-$(Get-Date -Format yyyyMMdd-HHmmss)" }
