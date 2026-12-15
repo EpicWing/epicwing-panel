@@ -4,6 +4,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"net"
@@ -115,10 +117,10 @@ func TestWindowsConsoleAndStop(t *testing.T) {
 func TestWindowsKillEndsTheTree(t *testing.T) {
 	e, m := winEngine(t)
 	ctx := context.Background()
-	// cmd starts powershell, which starts ping: all three must end.
+	// cmd starts a second ping in the background: the whole tree must end.
 	spec := ContainerSpec{
 		Name: "w2", Image: "epicwing/windows:base", Data: true,
-		Env: map[string]string{"STARTUP": `powershell -NoProfile -Command "Start-Process -NoNewWindow ping -ArgumentList '-n','300','127.0.0.1'; 'started'; Start-Sleep 300"`},
+		Env: map[string]string{"STARTUP": `echo started & start /b ping -n 300 127.0.0.1 >nul & ping -n 300 127.0.0.1 >nul`},
 	}
 	if _, err := m.Create(ctx, spec); err != nil {
 		t.Fatal(err)
@@ -248,27 +250,22 @@ func TestWindowsMinecraft(t *testing.T) {
 }
 
 func downloadPaper(ctx context.Context, target string) error {
-	var builds struct {
-		Builds []struct {
-			Build     int `json:"build"`
-			Downloads struct {
-				Application struct {
-					Name string `json:"name"`
-				} `json:"application"`
-			} `json:"downloads"`
-		} `json:"builds"`
+	var build struct {
+		Downloads map[string]struct {
+			URL       string `json:"url"`
+			Checksums struct {
+				SHA256 string `json:"sha256"`
+			} `json:"checksums"`
+		} `json:"downloads"`
 	}
-	const version = "1.21.4"
-	base := "https://api.papermc.io/v2/projects/paper/versions/" + version
-	if err := getJSON(ctx, base+"/builds", &builds); err != nil {
+	if err := getJSON(ctx, "https://fill.papermc.io/v3/projects/paper/versions/1.21.4/builds/latest", &build); err != nil {
 		return err
 	}
-	if len(builds.Builds) == 0 {
-		return fmt.Errorf("no paper builds")
+	d, ok := build.Downloads["server:default"]
+	if !ok || d.URL == "" {
+		return fmt.Errorf("no paper download")
 	}
-	b := builds.Builds[len(builds.Builds)-1]
-	url := fmt.Sprintf("%s/builds/%d/downloads/%s", base, b.Build, b.Downloads.Application.Name)
-	resp, err := http.Get(url)
+	resp, err := http.Get(d.URL)
 	if err != nil {
 		return err
 	}
@@ -277,9 +274,16 @@ func downloadPaper(ctx context.Context, target string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(f, resp.Body); err != nil {
+	h := sha256.New()
+	if _, err := io.Copy(io.MultiWriter(f, h), resp.Body); err != nil {
 		f.Close()
 		return err
 	}
-	return f.Close()
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if got := hex.EncodeToString(h.Sum(nil)); got != d.Checksums.SHA256 {
+		return fmt.Errorf("paper checksum %s, want %s", got, d.Checksums.SHA256)
+	}
+	return nil
 }
