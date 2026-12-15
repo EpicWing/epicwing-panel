@@ -52,8 +52,22 @@ function Invoke-EpicWingWindows {
     function Wsl {
         $ErrorActionPreference = 'Continue'
         $env:WSL_UTF8 = '1'
-        $output = & wsl.exe @args 2>&1 | ForEach-Object { "$_" }
-        [pscustomobject]@{ Code = $LASTEXITCODE; Text = ($output -join "`n").Trim() }
+        # Read the UTF-8 output as UTF-8, not in the console code page.
+        $oldEncoding = [Console]::OutputEncoding
+        [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+        try {
+            $output = & wsl.exe @args 2>&1 | ForEach-Object { "$_" }
+            $code = $LASTEXITCODE
+        } finally {
+            [Console]::OutputEncoding = $oldEncoding
+        }
+        [pscustomobject]@{ Code = $code; Text = ($output -join "`n").Trim() }
+    }
+
+    # 3010 is ERROR_SUCCESS_REBOOT_REQUIRED: Windows turned on a feature for WSL
+    # (for example the Virtual Machine Platform) and needs a restart.
+    function Test-NeedsRestart($Result) {
+        $Result.Code -eq 3010 -or $Result.Text -match 'reboot|restart|Neustart|neu gestartet'
     }
 
     function Test-Admin {
@@ -289,7 +303,7 @@ echo "Address: $(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF
     if (-not $hasWsl -or (Wsl --version).Code -ne 0) {
         Say 'Installing WSL. Windows has to restart afterwards.'
         $r = Wsl --install --no-distribution
-        if ($r.Code -ne 0) { throw "WSL could not be installed: $($r.Text)" }
+        if ($r.Code -ne 0 -and -not (Test-NeedsRestart $r)) { throw "WSL could not be installed: $($r.Text)" }
         Warn 'Restart Windows, then run the same command again.'
         return
     }
@@ -325,7 +339,13 @@ echo "Address: $(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF
         Say "Creating the WSL distribution $Distro in $Location"
         New-Item -ItemType Directory -Force -Path $Location | Out-Null
         $r = Wsl --install Debian --name $Distro --location $Location --no-launch
-        if ($r.Code -ne 0 -or (Get-DistroNames) -notcontains $Distro) { throw "Debian could not be installed in WSL: $($r.Text)" }
+        if ((Get-DistroNames) -notcontains $Distro) {
+            if (Test-NeedsRestart $r) {
+                Warn 'Windows turned on what WSL needs and has to restart. Restart Windows, then run the same command again.'
+                return
+            }
+            throw "Debian could not be installed in WSL: $($r.Text)"
+        }
     }
 
     Say 'Turning on systemd'
