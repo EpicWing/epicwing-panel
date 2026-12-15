@@ -268,7 +268,7 @@ export const guide: GuideGroup[] = [
       {
         id: "ddos",
         icon: "shield",
-        title: "DDoS (Traffic Guard)",
+        title: "Traffic",
         summary:
           "Shows incoming and outgoing traffic and what is normal for this server. It warns about unusual spikes and console floods. It only watches, it does not block traffic.",
       },

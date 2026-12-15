@@ -73,7 +73,7 @@ let previousNetwork: { rx: number; tx: number; at: number } | null = null;
 
 const groups = [
   { title: "Overview", items: [["home", "Home"], ["activity", "Timeline"]] },
-  { title: "Manage", items: [["files", "Files"], ["startup", "Launch"], ["networking", "Ports"], ["domains", "Domains"], ["ddos", "DDoS"], ["schedules", "Automations"]] },
+  { title: "Manage", items: [["files", "Files"], ["startup", "Launch"], ["networking", "Ports"], ["domains", "Domains"], ["ddos", "Traffic"], ["schedules", "Automations"]] },
   { title: "Data", items: [["databases", "Databases"], ["backups", "Backups"]] },
   { title: "Admin", items: [["users", "Access"], ["settings", "Settings"]] },
 ] as const;
@@ -114,7 +114,7 @@ const NAV_ICONS: Record<string, string> = {
   startup: "M5 3l14 9-14 9V3z",
   networking: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M2 12h20 M12 2a15 15 0 0 1 0 20 M12 2a15 15 0 0 0 0 20",
   schedules: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 6v6l4 2",
-  ddos: "M12 3l8 3v6c0 5-3.4 8.4-8 9-4.6-.6-8-4-8-9V6l8-3z M9 12l2 2 4-4",
+  ddos: "M7 17V7 M4 10l3-3 3 3 M17 7v10 M14 14l3 3 3-3",
   domains: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7 M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
   databases: "M3 6c0-1.7 4-3 9-3s9 1.3 9 3-4 3-9 3-9-1.3-9-3z M21 12c0 1.7-4 3-9 3s-9-1.3-9-3 M3 6v12c0 1.7 4 3 9 3s9-1.3 9-3V6",
   backups: "M21 8v13H3V8 M1 3h22v5H1z M10 12h4",
