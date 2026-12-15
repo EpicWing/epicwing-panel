@@ -65,6 +65,10 @@ A node at home also needs the ports forwarded on the router to the Windows PC, a
 the PC should not go to sleep. Most home connections change their address from time
 to time, so players connect to a domain with dynamic DNS rather than to an address.
 
+If nginx in front of the panel lets only known node addresses reach `/api/agent/`,
+add the address of the Windows PC there too, otherwise enrolling fails with 403. At
+home that address changes from time to time.
+
 ## Update, status, remove
 
 Run in PowerShell as administrator:
