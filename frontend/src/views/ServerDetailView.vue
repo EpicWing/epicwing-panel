@@ -75,7 +75,7 @@ const groups = [
   { title: "Overview", items: [["home", "Home"], ["activity", "Timeline"]] },
   { title: "Manage", items: [["files", "Files"], ["startup", "Launch"], ["networking", "Ports"], ["domains", "Domains"], ["ddos", "DDoS"], ["schedules", "Automations"]] },
   { title: "Data", items: [["databases", "Databases"], ["backups", "Backups"]] },
-  { title: "Admin", items: [["users", "Access"], ["transfer", "Transfer"], ["settings", "Settings"]] },
+  { title: "Admin", items: [["users", "Access"], ["settings", "Settings"]] },
 ] as const;
 
 // Which permission a tab needs. Tabs that are not listed are always shown.
@@ -89,12 +89,13 @@ const TAB_PERMISSION: Record<string, string> = {
   backups: "backups.view",
   users: "access.view",
   settings: "settings.view",
-  transfer: "settings.transfer",
 };
 
 function tabVisible(key: string): boolean {
   // Without a permission list every tab stays visible. The backend checks anyway.
   if (permissions.value.length === 0) return true;
+  // Settings also holds moving, reinstalling and deleting, so any settings permission shows it.
+  if (key === "settings") return permissions.value.some((p) => p.startsWith("settings."));
   const needed = TAB_PERMISSION[key];
   return !needed || permissions.value.includes(needed);
 }
@@ -118,7 +119,6 @@ const NAV_ICONS: Record<string, string> = {
   databases: "M3 6c0-1.7 4-3 9-3s9 1.3 9 3-4 3-9 3-9-1.3-9-3z M21 12c0 1.7-4 3-9 3s-9-1.3-9-3 M3 6v12c0 1.7 4 3 9 3s9-1.3 9-3V6",
   backups: "M21 8v13H3V8 M1 3h22v5H1z M10 12h4",
   users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75",
-  transfer: "M7 7h13 M16 3l4 4-4 4 M17 17H4 M8 13l-4 4 4 4",
   settings: "M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6",
 };
 
@@ -288,6 +288,10 @@ const nameSaved = ref(false);
 
 function mayRename(): boolean {
   return permissions.value.length === 0 || permissions.value.includes("settings.update");
+}
+
+function mayTransfer(): boolean {
+  return permissions.value.length === 0 || permissions.value.includes("settings.transfer");
 }
 
 function mayReinstall(): boolean {
@@ -842,7 +846,14 @@ onMounted(async () => {
         </section>
 
         <div v-else :key="active" class="tab-in">
-          <FilesPanel v-if="active === 'files'" :server-id="server.id" :status="server.status" />
+          <div v-if="active === 'files'" class="space-y-6">
+            <FilesPanel :server-id="server.id" :status="server.status" />
+            <div v-if="sftp" class="rounded-xl border border-ink-700 bg-ink-900 p-4 sm:p-6">
+              <h3 class="text-lg font-semibold">SFTP</h3>
+              <p class="mt-2 text-sm text-ink-400">Open this server's files in any SFTP program with your SSH key. Add a key under <RouterLink to="/ssh-keys" class="underline hover:text-ink-100">SSH Keys</RouterLink>.<span v-if="!sftp.write"> Your access is read only.</span> <PageHelp title="Connect with SFTP" :topics="['sftp', 'sftp-problems']" label="Step by step with FileZilla or WinSCP" /></p>
+              <code class="mt-4 block select-all break-all rounded-md border border-ink-700 bg-ink-950 px-3 py-2 font-mono text-xs">sftp -P {{ sftp.port }} {{ sftp.username }}@{{ sftp.host ?? "NODE-ADDRESS" }}</code>
+            </div>
+          </div>
           <DatabasesPanel v-else-if="active === 'databases'" :server-id="server.id" :permissions="permissions" />
           <DomainsPanel v-else-if="active === 'domains'" :server-id="server.id" :permissions="permissions" />
 
@@ -855,10 +866,6 @@ onMounted(async () => {
 
           <AccessPanel v-else-if="active === 'users'" :server-id="server.id" :permissions="permissions" />
 
-          <div v-else-if="active === 'transfer'" class="space-y-6">
-            <div><h2 class="text-2xl font-semibold">Transfer</h2><p class="mt-2 text-sm text-ink-400">Move this server to another node. The files on the old node are kept until you delete them, extra ports have to be added again.</p></div>
-            <NodeTransferPanel :server-id="server.id" :status="server.status" @started="server.status = 'transferring'" @finished="reloadPage()" />
-          </div>
 
           <StartupPanel v-else-if="active === 'startup'" :server-id="server.id" :status="server.status" />
 
@@ -866,7 +873,55 @@ onMounted(async () => {
 
           <DdosPanel v-else-if="active === 'ddos'" :server-id="server.id" :online="isOnline()" :rx="history.rx" :tx="history.tx" />
 
-          <div v-else-if="active === 'settings'" class="space-y-6"><div><h2 class="text-2xl font-semibold">Settings</h2><p class="mt-2 text-sm text-ink-400">Auto restart, reinstall and other server options.</p></div><div class="grid items-start gap-6 xl:grid-cols-2"><div class="space-y-6"><div class="rounded-xl border border-ink-700 bg-ink-900 p-4 sm:p-6"><h3 class="text-lg font-semibold">Server Details</h3><label class="mt-5 block text-sm text-ink-400">Server Name</label><div class="mt-2 flex gap-3"><input :value="nameDraft ?? server.name" @input="nameDraft = ($event.target as HTMLInputElement).value; nameSaved = false" @keydown.enter.prevent="saveName()" class="w-full rounded-lg border border-ink-700 bg-ink-950 px-4 py-3 text-sm text-ink-100" /><button class="shrink-0 rounded-lg bg-accent-500 px-5 py-2 text-sm font-medium text-ink-950 transition hover:bg-accent-400 disabled:cursor-not-allowed disabled:opacity-40" :disabled="!mayRename() || !nameChanged() || savingName" @click="saveName()">{{ savingName ? "Saving…" : "Save" }}</button></div><p v-if="nameError" class="mt-3 text-sm text-bad">{{ nameError }}</p><p v-else-if="nameSaved" class="mt-3 text-sm text-ink-400">Saved.</p></div><div class="rounded-xl border border-ink-700 bg-ink-900 p-4 sm:p-6"><h3 class="text-lg font-semibold">{{ server.status === 'new' ? 'Install Server' : 'Reinstall Server' }}</h3><p class="mt-2 text-sm text-ink-400">{{ server.status === 'new' ? 'Creates the container and runs the installation script.' : 'Reinstalling replaces the container and runs the installation script again. This can overwrite files.' }}</p><button class="mt-5 rounded-lg border border-bad/50 px-4 py-2 text-sm text-bad transition hover:bg-bad/10 disabled:cursor-not-allowed disabled:opacity-40" :disabled="!mayReinstall() || !canReinstall()" @click="reinstall()">{{ reinstalling ? (server.status === 'new' ? "Installing…" : "Reinstalling…") : server.status === 'new' ? "Install Server" : "Reinstall Server" }}</button><p v-if="!canReinstall() && !reinstalling" class="mt-3 text-xs text-ink-400">Stop the server before reinstalling.</p><p v-if="reinstallError" class="mt-3 text-sm text-bad">{{ reinstallError }}</p><details v-if="reinstallTechnical" class="mt-3 text-xs text-bad"><summary class="cursor-pointer select-none">Technical details (visible to admins only)</summary><pre class="mt-2 whitespace-pre-wrap break-all font-mono">{{ reinstallTechnical }}</pre></details></div><div v-if="sftp" class="rounded-xl border border-ink-700 bg-ink-900 p-4 sm:p-6"><h3 class="text-lg font-semibold">SFTP</h3><p class="mt-2 text-sm text-ink-400">Open this server's files in any SFTP program with your SSH key. Add a key under <RouterLink to="/ssh-keys" class="underline hover:text-ink-100">SSH Keys</RouterLink>.<span v-if="!sftp.write"> Your access is read only.</span> <PageHelp title="Connect with SFTP" :topics="['sftp', 'sftp-problems']" label="Step by step with FileZilla or WinSCP" /></p><code class="mt-4 block select-all break-all rounded-md border border-ink-700 bg-ink-950 px-3 py-2 font-mono text-xs">sftp -P {{ sftp.port }} {{ sftp.username }}@{{ sftp.host ?? "NODE-ADDRESS" }}</code></div><div v-if="permissions.includes('settings.delete')" class="rounded-xl border border-bad/40 bg-ink-900 p-4 sm:p-6"><h3 class="text-lg font-semibold text-bad">Delete Server</h3><p class="mt-2 text-sm text-ink-400">The server moves to the list of deleted servers on the start page and can be restored there for some days. After that its databases and settings are removed and its ports become free.</p><label class="mt-5 block text-sm text-ink-400">Type <span class="font-mono text-ink-100">{{ server.name }}</span> to confirm</label><input v-model="deleteConfirm" @keydown.enter.prevent="deleteServer()" autocomplete="off" spellcheck="false" class="mt-2 w-full rounded-lg border border-ink-700 bg-ink-950 px-4 py-3 text-sm text-ink-100" /><button class="mt-4 rounded-lg bg-bad px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40" :disabled="!canDelete()" @click="deleteServer()">{{ deleting ? "Deleting…" : "Delete Server" }}</button><p v-if="isOnline() || server.status === 'stopping'" class="mt-3 text-xs text-ink-400">Stop the server before deleting it.</p><p v-if="deleteError" class="mt-3 text-sm text-bad">{{ deleteError }}</p></div></div><div class="space-y-6"><BackupLimitField v-if="auth.state.user?.is_admin" :server-id="server.id" :limit="server.backup_limit" @saved="server.backup_limit = $event" /><AutoRestartField v-if="auth.state.user?.is_admin" :server-id="server.id" :mode="server.auto_restart" :delay="server.auto_restart_delay" :max-failures="server.auto_restart_max_failures" :due-at="server.restart_due_at" @saved="Object.assign(server, $event)" /><ResourcesField v-if="auth.state.user?.is_admin" :server-id="server.id" :memory-mb="server.memory_mb" :cpus="server.cpus" :disk-mb="server.disk_mb" :running="server.status === 'running' || server.status === 'starting'" @saved="Object.assign(server, $event)" /><CardBackgroundField v-if="mayRename()" :server-id="server.id" :state="server" :egg-name="server.egg_name" @saved="Object.assign(server, $event)" /></div></div></div>
+          <div v-else-if="active === 'settings'" class="max-w-3xl space-y-10">
+            <div><h2 class="text-2xl font-semibold">Settings</h2><p class="mt-2 text-sm text-ink-400">Name, restarts, limits and everything that changes the server as a whole.</p></div>
+
+            <section class="space-y-4">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-ink-500">General</h3>
+              <div class="rounded-xl border border-ink-700 bg-ink-900 p-4 sm:p-6">
+                <h3 class="text-lg font-semibold">Server name</h3>
+                <div class="mt-4 flex gap-3">
+                  <input :value="nameDraft ?? server.name" aria-label="Server name" :disabled="!mayRename()" @input="nameDraft = ($event.target as HTMLInputElement).value; nameSaved = false" @keydown.enter.prevent="saveName()" class="w-full rounded-lg border border-ink-700 bg-ink-950 px-4 py-3 text-sm text-ink-100 disabled:opacity-60" />
+                  <button class="shrink-0 rounded-lg bg-accent-500 px-5 py-2 text-sm font-medium text-ink-950 transition hover:bg-accent-400 disabled:cursor-not-allowed disabled:opacity-40" :disabled="!mayRename() || !nameChanged() || savingName" @click="saveName()">{{ savingName ? "Saving…" : "Save" }}</button>
+                </div>
+                <p v-if="nameError" class="mt-3 text-sm text-bad">{{ nameError }}</p>
+                <p v-else-if="nameSaved" class="mt-3 text-sm text-ink-400">Saved.</p>
+              </div>
+              <CardBackgroundField v-if="mayRename()" :server-id="server.id" :state="server" :egg-name="server.egg_name" @saved="Object.assign(server, $event)" />
+            </section>
+
+            <section v-if="auth.state.user?.is_admin" class="space-y-4">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-ink-500">Restarts and limits (admins only)</h3>
+              <AutoRestartField :server-id="server.id" :mode="server.auto_restart" :delay="server.auto_restart_delay" :max-failures="server.auto_restart_max_failures" :due-at="server.restart_due_at" @saved="Object.assign(server, $event)" />
+              <ResourcesField :server-id="server.id" :memory-mb="server.memory_mb" :cpus="server.cpus" :disk-mb="server.disk_mb" :running="server.status === 'running' || server.status === 'starting'" @saved="Object.assign(server, $event)" />
+              <BackupLimitField :server-id="server.id" :limit="server.backup_limit" @saved="server.backup_limit = $event" />
+            </section>
+
+            <section v-if="mayTransfer() || mayReinstall() || permissions.includes('settings.delete')" class="space-y-4">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-bad/80">Danger zone</h3>
+
+              <NodeTransferPanel v-if="mayTransfer()" :server-id="server.id" :status="server.status" @started="server.status = 'transferring'" @finished="reloadPage()" />
+
+              <div v-if="mayReinstall()" class="rounded-xl border border-ink-700 bg-ink-900 p-4 sm:p-6">
+                <h3 class="text-lg font-semibold">{{ server.status === 'new' ? 'Install server' : 'Reinstall server' }}</h3>
+                <p class="mt-2 text-sm text-ink-400">{{ server.status === 'new' ? 'Creates the container and runs the installation script.' : 'Replaces the container and runs the installation script again. This can overwrite files.' }}</p>
+                <button class="mt-5 rounded-lg border border-bad/50 px-4 py-2 text-sm text-bad transition hover:bg-bad/10 disabled:cursor-not-allowed disabled:opacity-40" :disabled="!canReinstall()" @click="reinstall()">{{ reinstalling ? (server.status === 'new' ? "Installing…" : "Reinstalling…") : server.status === 'new' ? "Install server" : "Reinstall server" }}</button>
+                <p v-if="!canReinstall() && !reinstalling" class="mt-3 text-xs text-ink-400">Stop the server before reinstalling.</p>
+                <p v-if="reinstallError" class="mt-3 text-sm text-bad">{{ reinstallError }}</p>
+                <details v-if="reinstallTechnical" class="mt-3 text-xs text-bad"><summary class="cursor-pointer select-none">Technical details (visible to admins only)</summary><pre class="mt-2 whitespace-pre-wrap break-all font-mono">{{ reinstallTechnical }}</pre></details>
+              </div>
+
+              <div v-if="permissions.includes('settings.delete')" class="rounded-xl border border-bad/40 bg-ink-900 p-4 sm:p-6">
+                <h3 class="text-lg font-semibold text-bad">Delete server</h3>
+                <p class="mt-2 text-sm text-ink-400">The server moves to the list of deleted servers on the start page and can be restored there for some days. After that its databases and settings are removed and its ports become free.</p>
+                <label class="mt-5 block text-sm text-ink-400" for="delete-confirm">Type <span class="font-mono text-ink-100">{{ server.name }}</span> to confirm</label>
+                <input id="delete-confirm" v-model="deleteConfirm" @keydown.enter.prevent="deleteServer()" autocomplete="off" spellcheck="false" class="mt-2 w-full rounded-lg border border-ink-700 bg-ink-950 px-4 py-3 text-sm text-ink-100" />
+                <button class="mt-4 rounded-lg bg-bad px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40" :disabled="!canDelete()" @click="deleteServer()">{{ deleting ? "Deleting…" : "Delete server" }}</button>
+                <p v-if="isOnline() || server.status === 'stopping'" class="mt-3 text-xs text-ink-400">Stop the server before deleting it.</p>
+                <p v-if="deleteError" class="mt-3 text-sm text-bad">{{ deleteError }}</p>
+              </div>
+            </section>
+          </div>
 
           <div v-else-if="active === 'activity'" class="space-y-6"><div><h2 class="text-2xl font-semibold">Timeline</h2><p class="mt-2 text-sm text-ink-400">Who did what on this server.</p></div><ActivityPanel :server-id="server.id" :permissions="permissions" /></div>
         </div>

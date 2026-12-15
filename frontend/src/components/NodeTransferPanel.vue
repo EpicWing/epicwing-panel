@@ -119,7 +119,9 @@ onBeforeUnmount(() => window.clearTimeout(timer));
 </script>
 
 <template>
-  <div class="max-w-2xl rounded-xl border border-ink-700 bg-ink-900 p-6">
+  <div class="rounded-xl border border-ink-700 bg-ink-900 p-4 sm:p-6">
+    <h3 class="text-lg font-semibold">Move to another node</h3>
+    <p class="mb-5 mt-2 text-sm text-ink-400">The files on the old node are kept until you delete them there. Extra ports have to be added again afterwards.</p>
     <template v-if="state?.running">
       <p class="text-sm text-ink-400">Step {{ stepNumber }} of {{ STEPS.length }}</p>
       <p class="mt-1 font-medium">{{ STEP_TEXT[state.step ?? ""] ?? "Working" }}…</p>
