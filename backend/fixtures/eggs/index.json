@@ -34,5 +34,17 @@
   {
     "nest": "Generic",
     "file": "generic-website-https.json"
+  },
+  {
+    "nest": "Windows",
+    "file": "windows-minecraft-paper.json"
+  },
+  {
+    "nest": "Windows",
+    "file": "windows-minecraft-vanilla.json"
+  },
+  {
+    "nest": "Windows",
+    "file": "windows-discord-bot-nodejs.json"
   }
 ]

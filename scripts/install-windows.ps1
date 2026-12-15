@@ -61,6 +61,21 @@ function Invoke-EpicWingNode {
         $ranges
     }
 
+    # Windows keeps an exe locked for a moment after its process ended, so the
+    # replace is tried for up to 15 seconds.
+    function Set-File([string]$From, [string]$To) {
+        for ($i = 0; ; $i++) {
+            try {
+                if (Test-Path -LiteralPath $To) { Remove-Item -LiteralPath $To -Force }
+                Move-Item -LiteralPath $From -Destination $To
+                return
+            } catch {
+                if ($i -ge 30) { throw }
+                Start-Sleep -Milliseconds 500
+            }
+        }
+    }
+
     # Downloads the agent, or takes EPICWING_AGENT_FILE (tests, offline installs), and
     # checks it against the checksum of this release.
     function Get-Agent([string]$Target) {
@@ -84,7 +99,7 @@ function Invoke-EpicWingNode {
         } elseif (-not $env:EPICWING_AGENT_FILE) {
             Warn 'This build has no checksum, the download is not verified.'
         }
-        Move-Item -LiteralPath $tmp -Destination $Target -Force
+        Set-File $tmp $Target
     }
 
     # Only SYSTEM and administrators may read the agent folder: config.json holds
@@ -174,7 +189,7 @@ function Invoke-EpicWingNode {
             Get-Agent "$Exe.update"
             Say 'Restarting the agent (running servers stop and start again)'
             Stop-Service -Name $ServiceName -Force
-            Move-Item -LiteralPath "$Exe.update" -Destination $Exe -Force
+            Set-File "$Exe.update" $Exe
             Start-Service -Name $ServiceName
             if ($env:EPICWING_PORTS) { Set-FirewallRules }
             Say ("Node updated to " + (& $Exe version))

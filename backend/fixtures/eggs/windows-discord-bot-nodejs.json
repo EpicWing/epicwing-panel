@@ -1,0 +1,63 @@
+{
+  "_comment": "EpicWing egg for Windows nodes.",
+  "meta": {
+    "version": "PTDL_v2",
+    "update_url": null
+  },
+  "exported_at": "2026-12-15T12:00:00+00:00",
+  "name": "Discord Bot Node.js for Windows",
+  "author": "support@epicwing.de",
+  "description": "Run any Discord bot written in JavaScript on a Windows node. Upload your files, then choose the main file and extra packages.",
+  "features": null,
+  "docker_images": {
+    "Node.js 22": "epicwing/windows:node22",
+    "Node.js 24": "epicwing/windows:node24"
+  },
+  "file_denylist": [],
+  "startup": "(if not \"{{EXTRA_PACKAGES}}\"==\"\" call npm install {{EXTRA_PACKAGES}}) & (if exist package.json call npm install --omit=dev) & node {{MAIN_FILE}} {{START_ARGS}}",
+  "config": {
+    "files": "{}",
+    "startup": "{}",
+    "logs": "{}",
+    "stop": "^C"
+  },
+  "scripts": {
+    "installation": {
+      "script": "$ErrorActionPreference = 'Stop'\nif (Test-Path package.json) {\n    Write-Host 'Installing the packages from package.json'\n    & npm.cmd install --omit=dev\n    if ($LASTEXITCODE -ne 0) { throw 'npm install failed.' }\n} else {\n    Write-Host 'Upload your bot files with the file manager, then start the server.'\n}\nWrite-Host 'Installation finished.'\n",
+      "container": "epicwing/windows:node22",
+      "entrypoint": "powershell"
+    }
+  },
+  "variables": [
+    {
+      "name": "Main file",
+      "description": "The file that starts your bot.",
+      "env_variable": "MAIN_FILE",
+      "default_value": "index.js",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|max:128",
+      "field_type": "text"
+    },
+    {
+      "name": "Extra npm packages",
+      "description": "Optional. Space separated list of additional npm packages.",
+      "env_variable": "EXTRA_PACKAGES",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "nullable|string|max:255",
+      "field_type": "text"
+    },
+    {
+      "name": "Start arguments",
+      "description": "Optional arguments after the main file.",
+      "env_variable": "START_ARGS",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "nullable|string|max:255",
+      "field_type": "text"
+    }
+  ]
+}

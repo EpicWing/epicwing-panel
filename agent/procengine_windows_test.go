@@ -4,12 +4,9 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
+	"encoding/json"
 	"fmt"
-	"io"
 	"net"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -197,51 +194,117 @@ func TestWindowsInstallScript(t *testing.T) {
 	}
 }
 
-// TestWindowsMinecraft downloads Java and Paper and runs a real server on a port,
-// the way the panel does it. Only with EPICWING_E2E=1, it needs the internet.
-func TestWindowsMinecraft(t *testing.T) {
-	if os.Getenv("EPICWING_E2E") != "1" {
-		t.Skip("set EPICWING_E2E=1")
+// windowsEgg is the part of a bundled Windows egg that the test needs.
+type windowsEgg struct {
+	Name    string            `json:"name"`
+	Images  map[string]string `json:"docker_images"`
+	Startup string            `json:"startup"`
+	Config  struct {
+		Startup string `json:"startup"`
+		Stop    string `json:"stop"`
+	} `json:"config"`
+	Scripts struct {
+		Installation struct {
+			Script     string `json:"script"`
+			Container  string `json:"container"`
+			Entrypoint string `json:"entrypoint"`
+		} `json:"installation"`
+	} `json:"scripts"`
+	Variables []struct {
+		Env     string `json:"env_variable"`
+		Default string `json:"default_value"`
+	} `json:"variables"`
+}
+
+func loadWindowsEgg(t *testing.T, file string) windowsEgg {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "backend", "fixtures", "eggs", file))
+	if err != nil {
+		t.Fatal(err)
 	}
-	e, m := winEngine(t)
+	var egg windowsEgg
+	if err := json.Unmarshal(raw, &egg); err != nil {
+		t.Fatal(err)
+	}
+	return egg
+}
+
+func (egg windowsEgg) firstImage() string {
+	best := ""
+	for _, image := range egg.Images {
+		if best == "" || image < best {
+			best = image
+		}
+	}
+	return best
+}
+
+// runEgg installs and starts an egg the way the panel does: variables, install
+// script in the installer image, then the start command in the egg's image.
+func runEgg(t *testing.T, e *procEngine, m *containerManager, name string, egg windowsEgg, image string, port int, prepare func(dir string)) {
+	t.Helper()
 	ctx := context.Background()
-	dir := filepath.Join(e.dataDir, "mc")
-	if err := os.MkdirAll(dir, 0o750); err != nil {
-		t.Fatal(err)
+	env := map[string]string{"SERVER_MEMORY": "2048", "SERVER_IP": "0.0.0.0", "SERVER_PORT": fmt.Sprint(port)}
+	for _, v := range egg.Variables {
+		env[v.Env] = v.Default
 	}
-	if err := downloadPaper(ctx, filepath.Join(dir, "server.jar")); err != nil {
-		t.Fatal(err)
+	inst := InstallSpec{
+		Name: name, Image: image, InstallerImage: egg.Scripts.Installation.Container,
+		InstallerEntrypoint: egg.Scripts.Installation.Entrypoint,
+		Env:                 env, MemoryMB: 2048,
+		InstallScript: strings.ReplaceAll(egg.Scripts.Installation.Script, "\r\n", "\n"),
 	}
-	if err := os.WriteFile(filepath.Join(dir, "eula.txt"), []byte("eula=true\n"), 0o640); err != nil {
-		t.Fatal(err)
+	if logs, err := m.installStream(ctx, inst, nil); err != nil {
+		t.Fatalf("%s: install failed: %v\n%s", egg.Name, err, logs)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "server.properties"), []byte("server-port=25000\nonline-mode=false\n"), 0o640); err != nil {
-		t.Fatal(err)
+	if prepare != nil {
+		prepare(filepath.Join(e.dataDir, name))
 	}
+	env["STARTUP"] = egg.Startup
 	spec := ContainerSpec{
-		Name: "mc", Image: "epicwing/windows:java21", Data: true, MemoryMB: 2048, CPUs: 2,
-		Ports: []PortMapping{{Host: 25000, Container: 25000, Proto: "tcp"}},
-		Env: map[string]string{
-			"STARTUP":        "java -Xms128M -XX:MaxRAMPercentage=80.0 -jar {{SERVER_JARFILE}} nogui",
-			"SERVER_JARFILE": "server.jar",
-		},
+		Name: name, Image: image, Data: true, MemoryMB: 2048, CPUs: 2, Env: env,
+		Ports: []PortMapping{{Host: port, Container: port, Proto: "tcp"}},
 	}
 	if _, err := m.Create(ctx, spec); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Start(ctx, "mc"); err != nil {
+	if err := m.Start(ctx, name); err != nil {
 		t.Fatal(err)
 	}
-	out := waitLog(t, e, "mc", "Done (", 6*time.Minute)
+}
+
+func minecraftPrepare(port int) func(string) {
+	return func(dir string) {
+		// The panel writes these: the EULA from the prompt, the port from the egg's
+		// config files.
+		_ = os.WriteFile(filepath.Join(dir, "eula.txt"), []byte("eula=true\n"), 0o640)
+		props := fmt.Sprintf("server-port=%d\nonline-mode=false\n", port)
+		_ = os.WriteFile(filepath.Join(dir, "server.properties"), []byte(props), 0o640)
+	}
+}
+
+func testMinecraftEgg(t *testing.T, file string, port int) {
+	if os.Getenv("EPICWING_E2E") != "1" {
+		t.Skip("set EPICWING_E2E=1")
+	}
+	e, m := winEngine(t)
+	egg := loadWindowsEgg(t, file)
+	var done struct {
+		Done string `json:"done"`
+	}
+	_ = json.Unmarshal([]byte(egg.Config.Startup), &done)
+	runEgg(t, e, m, "mc", egg, "epicwing/windows:java21", port, minecraftPrepare(port))
+	out := waitLog(t, e, "mc", done.Done, 6*time.Minute)
 	if !strings.Contains(out, "-XX:MaxRAM=2048m") {
 		t.Errorf("JAVA_TOOL_OPTIONS with MaxRAM missing:\n%s", out)
 	}
-	conn, err := net.DialTimeout("tcp", "127.0.0.1:25000", 5*time.Second)
+	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 5*time.Second)
 	if err != nil {
 		t.Fatalf("server not reachable: %v", err)
 	}
 	conn.Close()
-	if err := m.StopWithCommand(ctx, "mc", "stop"); err != nil {
+	ctx := context.Background()
+	if err := m.StopWithCommand(ctx, "mc", egg.Config.Stop); err != nil {
 		t.Fatal(err)
 	}
 	if state, code, _ := m.Status(ctx, "mc"); state != "exited" || code != 0 {
@@ -249,41 +312,30 @@ func TestWindowsMinecraft(t *testing.T) {
 	}
 }
 
-func downloadPaper(ctx context.Context, target string) error {
-	var build struct {
-		Downloads map[string]struct {
-			URL       string `json:"url"`
-			Checksums struct {
-				SHA256 string `json:"sha256"`
-			} `json:"checksums"`
-		} `json:"downloads"`
+func TestWindowsEggPaper(t *testing.T) { testMinecraftEgg(t, "windows-minecraft-paper.json", 25000) }
+func TestWindowsEggVanilla(t *testing.T) {
+	testMinecraftEgg(t, "windows-minecraft-vanilla.json", 25001)
+}
+
+func TestWindowsEggNodeBot(t *testing.T) {
+	if os.Getenv("EPICWING_E2E") != "1" {
+		t.Skip("set EPICWING_E2E=1")
 	}
-	if err := getJSON(ctx, "https://fill.papermc.io/v3/projects/paper/versions/1.21.4/builds/latest", &build); err != nil {
-		return err
+	e, m := winEngine(t)
+	egg := loadWindowsEgg(t, "windows-discord-bot-nodejs.json")
+	runEgg(t, e, m, "bot", egg, egg.firstImage(), 25002, func(dir string) {
+		pkg := `{"name":"bot","version":"1.0.0","dependencies":{"ms":"2.1.3"}}`
+		bot := "const ms = require('ms'); console.log('bot ready ' + ms('2 days'));\n" +
+			"process.stdin.on('data', d => { if (d.toString().trim() === 'quit') process.exit(0); });\n"
+		_ = os.WriteFile(filepath.Join(dir, "package.json"), []byte(pkg), 0o640)
+		_ = os.WriteFile(filepath.Join(dir, "index.js"), []byte(bot), 0o640)
+	})
+	waitLog(t, e, "bot", "bot ready 172800000", 4*time.Minute)
+	ctx := context.Background()
+	if err := m.StopWithCommand(ctx, "bot", "quit"); err != nil {
+		t.Fatal(err)
 	}
-	d, ok := build.Downloads["server:default"]
-	if !ok || d.URL == "" {
-		return fmt.Errorf("no paper download")
+	if state, _, _ := m.Status(ctx, "bot"); state != "exited" {
+		t.Fatalf("after stop: %s", state)
 	}
-	resp, err := http.Get(d.URL)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	f, err := os.Create(target)
-	if err != nil {
-		return err
-	}
-	h := sha256.New()
-	if _, err := io.Copy(io.MultiWriter(f, h), resp.Body); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if got := hex.EncodeToString(h.Sum(nil)); got != d.Checksums.SHA256 {
-		return fmt.Errorf("paper checksum %s, want %s", got, d.Checksums.SHA256)
-	}
-	return nil
 }

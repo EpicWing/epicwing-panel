@@ -1,0 +1,67 @@
+{
+  "_comment": "EpicWing egg for Windows nodes.",
+  "meta": {
+    "version": "PTDL_v2",
+    "update_url": null
+  },
+  "exported_at": "2026-12-15T12:00:00+00:00",
+  "name": "Paper for Windows",
+  "author": "support@epicwing.de",
+  "description": "Paper Minecraft server for Windows nodes. Fast, with plugin support.",
+  "features": [
+    "eula"
+  ],
+  "docker_images": {
+    "Java 21": "epicwing/windows:java21",
+    "Java 25": "epicwing/windows:java25",
+    "Java 17": "epicwing/windows:java17",
+    "Java 8": "epicwing/windows:java8"
+  },
+  "file_denylist": [],
+  "startup": "java -Xms128M -XX:MaxRAMPercentage=80.0 -Dterminal.jline=false -Dterminal.ansi=true -jar {{SERVER_JARFILE}} nogui",
+  "config": {
+    "files": "{\n    \"server.properties\": {\n        \"parser\": \"properties\",\n        \"find\": {\n            \"server-ip\": \"0.0.0.0\",\n            \"server-port\": \"{{server.build.default.port}}\",\n            \"query.port\": \"{{server.build.default.port}}\"\n        }\n    }\n}",
+    "startup": "{\"done\": \")! For help, type \"}",
+    "logs": "{}",
+    "stop": "stop"
+  },
+  "scripts": {
+    "installation": {
+      "script": "$ErrorActionPreference = 'Stop'\n$ProgressPreference = 'SilentlyContinue'\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$ua = @{ 'User-Agent' = 'EpicWing (https://github.com/EpicWing/epicwing-panel)' }\n\nfunction Get-Checked([string]$Url, [string]$Target, [string]$Algorithm, [string]$Hash) {\n    Write-Host \"Downloading $Url\"\n    Invoke-WebRequest -Uri $Url -Headers $ua -OutFile \"$Target.part\" -UseBasicParsing\n    if ($Hash -and (Get-FileHash \"$Target.part\" -Algorithm $Algorithm).Hash -ne $Hash.ToUpperInvariant()) {\n        Remove-Item \"$Target.part\"\n        throw \"Checksum of $Url does not match.\"\n    }\n    if (Test-Path $Target) { Move-Item $Target \"$Target.old\" -Force }\n    Move-Item \"$Target.part\" $Target\n}\n\n$project = 'paper'\n$api = \"https://fill.papermc.io/v3/projects/$project\"\n$info = Invoke-RestMethod -Headers $ua $api\n$all = @($info.versions.PSObject.Properties | ForEach-Object { $_.Value })\n$version = $env:MINECRAFT_VERSION\nif (-not $version -or $version -eq 'latest' -or $all -notcontains $version) {\n    if ($version -and $version -ne 'latest') { Write-Host \"Version $version not found, using the latest.\" }\n    $version = @($info.versions.PSObject.Properties)[0].Value[0]\n}\n$build = $env:BUILD_NUMBER\n$url = if ($build -and $build -ne 'latest') { \"$api/versions/$version/builds/$build\" } else { \"$api/versions/$version/builds/latest\" }\ntry { $b = Invoke-RestMethod -Headers $ua $url } catch {\n    Write-Host \"Build $build not found, using the latest.\"\n    $b = Invoke-RestMethod -Headers $ua \"$api/versions/$version/builds/latest\"\n}\n$dl = $b.downloads.'server:default'\nWrite-Host \"Paper $version, build $($b.id)\"\nGet-Checked $dl.url $env:SERVER_JARFILE 'SHA256' $dl.checksums.sha256\nif (-not (Test-Path server.properties)) { Set-Content server.properties \"motd=A Minecraft server on EpicWing\" }\nWrite-Host 'Installation finished.'\n",
+      "container": "epicwing/windows:base",
+      "entrypoint": "powershell"
+    }
+  },
+  "variables": [
+    {
+      "name": "Minecraft version",
+      "description": "Version to install, latest for the newest.",
+      "env_variable": "MINECRAFT_VERSION",
+      "default_value": "latest",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|max:20",
+      "field_type": "text"
+    },
+    {
+      "name": "Build number",
+      "description": "Paper build, latest for the newest.",
+      "env_variable": "BUILD_NUMBER",
+      "default_value": "latest",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|max:20",
+      "field_type": "text"
+    },
+    {
+      "name": "Server jar file",
+      "description": "File name of the server jar.",
+      "env_variable": "SERVER_JARFILE",
+      "default_value": "server.jar",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|regex:/^([\\w\\d._-]+)(\\.jar)$/",
+      "field_type": "text"
+    }
+  ]
+}

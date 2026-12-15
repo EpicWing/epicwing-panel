@@ -1,0 +1,57 @@
+{
+  "_comment": "EpicWing egg for Windows nodes.",
+  "meta": {
+    "version": "PTDL_v2",
+    "update_url": null
+  },
+  "exported_at": "2026-12-15T12:00:00+00:00",
+  "name": "Vanilla Minecraft for Windows",
+  "author": "support@epicwing.de",
+  "description": "The official Minecraft Java server for Windows nodes.",
+  "features": [
+    "eula"
+  ],
+  "docker_images": {
+    "Java 21": "epicwing/windows:java21",
+    "Java 25": "epicwing/windows:java25",
+    "Java 17": "epicwing/windows:java17",
+    "Java 8": "epicwing/windows:java8"
+  },
+  "file_denylist": [],
+  "startup": "java -Xms128M -XX:MaxRAMPercentage=80.0 -Dterminal.jline=false -Dterminal.ansi=true -jar {{SERVER_JARFILE}} nogui",
+  "config": {
+    "files": "{\n    \"server.properties\": {\n        \"parser\": \"properties\",\n        \"find\": {\n            \"server-ip\": \"0.0.0.0\",\n            \"server-port\": \"{{server.build.default.port}}\",\n            \"query.port\": \"{{server.build.default.port}}\"\n        }\n    }\n}",
+    "startup": "{\"done\": \")! For help, type \"}",
+    "logs": "{}",
+    "stop": "stop"
+  },
+  "scripts": {
+    "installation": {
+      "script": "$ErrorActionPreference = 'Stop'\n$ProgressPreference = 'SilentlyContinue'\n[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12\n$ua = @{ 'User-Agent' = 'EpicWing (https://github.com/EpicWing/epicwing-panel)' }\n\nfunction Get-Checked([string]$Url, [string]$Target, [string]$Algorithm, [string]$Hash) {\n    Write-Host \"Downloading $Url\"\n    Invoke-WebRequest -Uri $Url -Headers $ua -OutFile \"$Target.part\" -UseBasicParsing\n    if ($Hash -and (Get-FileHash \"$Target.part\" -Algorithm $Algorithm).Hash -ne $Hash.ToUpperInvariant()) {\n        Remove-Item \"$Target.part\"\n        throw \"Checksum of $Url does not match.\"\n    }\n    if (Test-Path $Target) { Move-Item $Target \"$Target.old\" -Force }\n    Move-Item \"$Target.part\" $Target\n}\n\n$manifest = Invoke-RestMethod -Headers $ua 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'\n$version = $env:VANILLA_VERSION\nif (-not $version -or $version -eq 'latest') { $version = $manifest.latest.release }\nif ($version -eq 'snapshot') { $version = $manifest.latest.snapshot }\n$entry = $manifest.versions | Where-Object { $_.id -eq $version } | Select-Object -First 1\nif (-not $entry) { throw \"Minecraft version $version does not exist.\" }\n$detail = Invoke-RestMethod -Headers $ua $entry.url\nWrite-Host \"Minecraft $version\"\nGet-Checked $detail.downloads.server.url $env:SERVER_JARFILE 'SHA1' $detail.downloads.server.sha1\nif (-not (Test-Path server.properties)) { Set-Content server.properties \"motd=A Minecraft server on EpicWing\" }\nWrite-Host 'Installation finished.'\n",
+      "container": "epicwing/windows:base",
+      "entrypoint": "powershell"
+    }
+  },
+  "variables": [
+    {
+      "name": "Minecraft version",
+      "description": "Version to install: latest, snapshot or a version like 1.21.4.",
+      "env_variable": "VANILLA_VERSION",
+      "default_value": "latest",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|max:20",
+      "field_type": "text"
+    },
+    {
+      "name": "Server jar file",
+      "description": "File name of the server jar.",
+      "env_variable": "SERVER_JARFILE",
+      "default_value": "server.jar",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|regex:/^([\\w\\d._-]+)(\\.jar)$/",
+      "field_type": "text"
+    }
+  ]
+}
