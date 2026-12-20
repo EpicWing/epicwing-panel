@@ -2,7 +2,7 @@ name: Windows agent
 
 on:
   push:
-    paths: ["agent/**", "backend/fixtures/eggs/windows-*", "scripts/install-windows*.ps1", "scripts/tests/**", ".github/workflows/windows.yml"]
+    paths: ["agent/**", "backend/**", "scripts/install-windows*.ps1", "scripts/tests/**", ".github/workflows/windows.yml"]
   workflow_dispatch:
 
 permissions:
