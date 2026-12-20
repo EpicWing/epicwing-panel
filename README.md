@@ -9,7 +9,7 @@
   <a href="https://github.com/EpicWing/epicwing-panel/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EpicWing/epicwing-panel/ci.yml?branch=main&style=for-the-badge&label=tests" alt="Tests"></a>
   <a href="https://discord.gg/tc7xtNPsmh"><img src="https://img.shields.io/badge/discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
   <a href="https://github.com/EpicWing/epicwing-panel/releases"><img src="https://img.shields.io/github/downloads/EpicWing/epicwing-panel/total?style=for-the-badge&label=downloads&color=f5a524" alt="Downloads"></a>
-  <a href="https://github.com/EpicWing/epicwing-panel/releases"><img src="https://img.shields.io/github/v/release/EpicWing/epicwing-panel?include_prereleases&style=for-the-badge&label=release&color=f5a524" alt="Release"></a>
+  <a href="https://github.com/EpicWing/epicwing-panel/releases"><img src="https://img.shields.io/github/v/release/EpicWing/epicwing-panel?style=for-the-badge&label=release&color=f5a524" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3f3f46?style=for-the-badge" alt="MIT license"></a>
 </p>
 
@@ -18,17 +18,18 @@
 EpicWing is a self-hosted panel for anything that runs in a Docker container. You add your own
 machines as nodes and start game servers, Discord bots, web apps or databases on them from one web
 interface. Each server runs in its own isolated container, and a small Go agent on each node does
-the work.
+the work. Windows machines can be nodes too, without Docker, see
+[docs/WINDOWS.md](docs/WINDOWS.md).
 
 Coming from Pterodactyl or Pelican? EpicWing imports users, nodes, servers and eggs
 ([guide](docs/MIGRATING.md)).
 
-**Status: beta.** Fine for small setups, not ready for large or multi-tenant hosting.
-See [Limitations](#limitations).
+**Status: 1.0.** Made for your own servers, a community or a small host. Large
+multi-tenant hosting with many nodes is not the goal yet. See [Limitations](#limitations).
 
 ## Why EpicWing
 
-- **Isolated by default:** every server runs in its own Docker container, in a separate network with container-to-container traffic switched off
+- **Isolated by default:** on Linux nodes every server runs in its own Docker container, in a separate network with container-to-container traffic switched off
 - **Image allowlist:** a node only starts images you allowed, and they can be pinned by digest
 - **Limits:** memory, swap and storage per server, and memory and storage limits per node
 - **Verified installs:** the installer checks a SHA-256 checksum of the agent binary before it installs it
@@ -114,8 +115,8 @@ Discord bots (Python, Node.js), Unturned, Minecraft (Vanilla, Paper, Purpur, Fab
 - The panel runs as a single process. Schedules, rate limits and action locks
   are kept in memory, so do not run several workers.
 - Backups between nodes can only be moved through the object storage, not copied directly.
-- No built-in web hosting features (domains, vhosts, TLS). A site or app can run as a
-  container if you have an egg for it, but you set up the reverse proxy and certificates yourself.
+- Web hosting is basic: a server can get domains with HTTPS through a small Caddy proxy
+  on the node. There is no DNS management and no mail hosting.
 - On ARM64 nodes, only eggs with ARM images run. Minecraft works, most SteamCMD games
   (for example Unturned) are x86_64 only.
 - Only the Minecraft EULA is handled. When a server stops because it is not accepted,

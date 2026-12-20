@@ -73,7 +73,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title="EpicWing",
-        version="0.5.1-beta",
+        version="1.0.0",
         lifespan=lifespan,
         # API docs are public only in development
         docs_url=None if settings.is_production else "/docs",

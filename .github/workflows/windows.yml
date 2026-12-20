@@ -53,8 +53,20 @@ jobs:
           $fake = Start-Process python -ArgumentList 'scripts/tests/fake_enroll.py' -PassThru -NoNewWindow
           Start-Sleep 2
           $env:EPICWING_AGENT_FILE = "$env:RUNNER_TEMP\epicwing-agent.exe"
+          # A test build: its own checksum instead of the one of the release.
+          $env:EPICWING_AGENT_SHA256 = (Get-FileHash "$env:RUNNER_TEMP\epicwing-agent.exe" -Algorithm SHA256).Hash
           $env:EPICWING_PANEL = 'http://127.0.0.1:8010'
           $env:EPICWING_PORTS = '25565-25600'
+
+          # Without its own checksum, a test build does not match the release checksum
+          # in the script and must be refused.
+          $sum = $env:EPICWING_AGENT_SHA256
+          Remove-Item Env:\EPICWING_AGENT_SHA256
+          $env:EPICWING_ENROLL_TOKEN = 'ci-token'
+          $failed = $false
+          try { Get-Content scripts/install-windows.ps1 -Raw | Invoke-Expression } catch { $failed = $true; "expected: $_" }
+          if (-not $failed) { throw 'an agent with the wrong checksum was installed' }
+          $env:EPICWING_AGENT_SHA256 = $sum
 
           # A wrong token must stop the install with a clear message.
           $env:EPICWING_ENROLL_TOKEN = 'wrong'

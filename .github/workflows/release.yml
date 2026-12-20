@@ -54,15 +54,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: CHANGELOG.md
+          sparse-checkout: |
+            CHANGELOG.md
+            scripts/install.sh
+            scripts/install-windows.ps1
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum epicwing-agent-* | tee SHA256SUMS
+          # The installers check the download against the checksums written into them by
+          # scripts/agent-checksums.sh. A release where they differ would not install.
+          sum() { grep " $1\$" SHA256SUMS | cut -d' ' -f1; }
+          grep -q "^AGENT_SHA256_AMD64=\"$(sum epicwing-agent-linux-amd64)\"$" ../scripts/install.sh
+          grep -q "^AGENT_SHA256_ARM64=\"$(sum epicwing-agent-linux-arm64)\"$" ../scripts/install.sh
+          grep -qi "^ *\$AgentSha256 = '$(sum epicwing-agent-windows-amd64.exe)'$" ../scripts/install-windows.ps1
+          echo "the checksums in install.sh and install-windows.ps1 match"
       - name: Release notes from CHANGELOG.md
         run: |
-          # The section "## 0.3.1-beta (date)" up to the next "## " heading.
+          # The section "## 1.0.0 (date)" up to the next "## " heading.
           version="${GITHUB_REF_NAME#v}"
           awk -v v="## $version " 'index($0, v) == 1 {on = 1; next} /^## / && on {exit} on' CHANGELOG.md \
             | sed '/./,$!d' > notes.md

@@ -28,9 +28,9 @@ function Invoke-EpicWingNode {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
     # Set by the release, like the checksums in install.sh.
-    $Version = '1.0.0-dev'
+    $Version = '1.0.0'
     $AgentUrl = "https://github.com/EpicWing/epicwing-panel/releases/download/v$Version/epicwing-agent-windows-amd64.exe"
-    $AgentSha256 = ''
+    $AgentSha256 = '7ca15e34dcfe5a8e716d49f25393865e4df308e689793958fedd04d7cf7b7445'
 
     $ServiceName = 'EpicWingAgent'
     $Base = Join-Path $env:ProgramData 'EpicWing'

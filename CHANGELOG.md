@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (2027-01-01)
+
+The first stable release. Windows machines can be nodes, deleted servers can be restored, and several servers can be moved to another node at once.
 
 ### What's new
 
@@ -19,9 +21,19 @@
 - Agent: after the panel moved to another address, the agent could stay on a connection to the old machine and not reconnect. Every attempt now opens a new connection and looks up the name again
 - Starting a server could show "The container was removed" for a moment: the panel removes and recreates the container on every start, and the agent's report of that removal sometimes came after the status had already changed to starting. The panel now ignores the removals it asked for itself
 
+- The release page has a `SHA256SUMS` file for the agent binaries. `scripts/agent-checksums.sh` builds the agent like the release and writes the checksums into the installers, the release checks that they match
+- The status "beta" is gone from the README, the limitations describe what 1.0 does and does not do
+
 ### Update
 
-This version has a database migration. It only adds one column.
+Update the panel first, then the nodes, the same way as before:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update panel
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update node
+```
+
+This version has two database migrations. They only add a column to servers (for deleted servers) and one to nodes (Linux or Windows). Existing nodes count as Linux nodes until their agent reports otherwise.
 
 ## 0.5.1-beta (2026-12-15)
 

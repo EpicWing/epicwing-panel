@@ -10,6 +10,7 @@ Usage: python windows_e2e.py <path of install-windows.ps1> <path of epicwing-age
 """
 
 import base64
+import hashlib
 import json
 import os
 import socket
@@ -167,6 +168,8 @@ def main() -> None:
         "EPICWING_ENROLL_TOKEN": token,
         "EPICWING_PORTS": "25000-25100",
         "EPICWING_AGENT_FILE": agent,
+        # A test build: its own checksum instead of the one of the release.
+        "EPICWING_AGENT_SHA256": hashlib.sha256(open(agent, "rb").read()).hexdigest(),
     }
     # Like a user who opens Windows PowerShell: no module path of PowerShell 7.
     env.pop("PSModulePath", None)
