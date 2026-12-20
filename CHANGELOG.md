@@ -14,6 +14,7 @@ The first stable release. Windows machines can be nodes, deleted servers can be 
 - The node installer checks WSL: systemd has to run, the data folder must not be on a Windows drive, and WSL must use the mirrored network mode
 - Server settings are one column: general, then restarts and limits, then the danger zone with moving, reinstalling and deleting. The Transfer tab is gone, moving to another node is in Settings. The SFTP details are under Files
 - The DDoS tab is called Traffic
+- Files: the SFTP access is a button next to New Folder and opens in a dialog, instead of a box below the file list
 
 ### Fixed
 

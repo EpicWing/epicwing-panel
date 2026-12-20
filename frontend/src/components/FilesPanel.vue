@@ -956,7 +956,10 @@ watch(blocked, (value) => {
         <h2 class="text-3xl font-bold sm:text-4xl">Files</h2>
         <p class="mt-2 text-sm text-ink-400">Your server's files.</p>
       </div>
-      <div v-if="!blocked" class="flex w-full flex-wrap gap-2 sm:w-auto">
+      <div class="flex w-full flex-wrap gap-2 sm:w-auto">
+        <!-- Extra buttons of the page, such as SFTP access. -->
+        <slot name="actions" />
+        <template v-if="!blocked">
         <button class="rounded-lg border border-ink-700 px-4 py-2 text-sm text-ink-200 hover:bg-ink-800 disabled:opacity-50" :disabled="busy" @click="openDialog('folder')">New Folder</button>
         <button class="rounded-lg border border-ink-700 px-4 py-2 text-sm text-ink-200 hover:bg-ink-800 disabled:opacity-50" :disabled="busy" @click="openDialog('file')">New File</button>
         <div class="relative">
@@ -968,6 +971,7 @@ watch(blocked, (value) => {
         </div>
         <input ref="fileInput" type="file" multiple class="hidden" @change="upload" />
         <input ref="folderInput" type="file" webkitdirectory multiple class="hidden" @change="uploadFolder" />
+        </template>
       </div>
     </div>
 

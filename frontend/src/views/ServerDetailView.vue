@@ -22,6 +22,7 @@ import CardBackgroundField, { type CardBackgroundState } from "../components/Car
 import PortsPanel from "../components/PortsPanel.vue";
 import NodeTransferPanel from "../components/NodeTransferPanel.vue";
 import PageHelp from "../components/PageHelp.vue";
+import Modal from "../components/Modal.vue";
 import StartupPanel from "../components/StartupPanel.vue";
 import { type ConsoleFrame, useServerConsole } from "../composables/useServerConsole";
 import { auth } from "../stores/auth";
@@ -264,6 +265,7 @@ function smoothPath(points: string, area = 0): string {
 }
 
 const nameDraft = ref<string | null>(null);
+const sftpOpen = ref(false);
 const sftp = ref<{ username: string; host: string | null; port: number; write: boolean } | null>(null);
 
 watch(
@@ -847,12 +849,15 @@ onMounted(async () => {
 
         <div v-else :key="active" class="tab-in">
           <div v-if="active === 'files'" class="space-y-6">
-            <FilesPanel :server-id="server.id" :status="server.status" />
-            <div v-if="sftp" class="rounded-xl border border-ink-700 bg-ink-900 p-4 sm:p-6">
-              <h3 class="text-lg font-semibold">SFTP</h3>
-              <p class="mt-2 text-sm text-ink-400">Open this server's files in any SFTP program with your SSH key. Add a key under <RouterLink to="/ssh-keys" class="underline hover:text-ink-100">SSH Keys</RouterLink>.<span v-if="!sftp.write"> Your access is read only.</span> <PageHelp title="Connect with SFTP" :topics="['sftp', 'sftp-problems']" label="Step by step with FileZilla or WinSCP" /></p>
+            <FilesPanel :server-id="server.id" :status="server.status">
+              <template #actions>
+                <button v-if="sftp" class="rounded-lg border border-ink-700 px-4 py-2 text-sm text-ink-200 hover:bg-ink-800" @click="sftpOpen = true">SFTP</button>
+              </template>
+            </FilesPanel>
+            <Modal v-if="sftp" v-model="sftpOpen" title="SFTP">
+              <p class="text-sm text-ink-400">Open this server's files in any SFTP program with your SSH key. Add a key under <RouterLink to="/ssh-keys" class="underline hover:text-ink-100">SSH Keys</RouterLink>.<span v-if="!sftp.write"> Your access is read only.</span> <PageHelp title="Connect with SFTP" :topics="['sftp', 'sftp-problems']" label="Step by step with FileZilla or WinSCP" /></p>
               <code class="mt-4 block select-all break-all rounded-md border border-ink-700 bg-ink-950 px-3 py-2 font-mono text-xs">sftp -P {{ sftp.port }} {{ sftp.username }}@{{ sftp.host ?? "NODE-ADDRESS" }}</code>
-            </div>
+            </Modal>
           </div>
           <DatabasesPanel v-else-if="active === 'databases'" :server-id="server.id" :permissions="permissions" />
           <DomainsPanel v-else-if="active === 'domains'" :server-id="server.id" :permissions="permissions" />
