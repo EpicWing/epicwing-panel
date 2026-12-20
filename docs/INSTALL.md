@@ -230,21 +230,44 @@ The agent binary (`epicwing-agent-linux-amd64`) and its checksum file `SHA256SUM
 GitHub release. Install with `--url <release asset url> --sha256 <hash>`, or download the file
 yourself and pass it with `--binary`.
 
-Example for release v0.1.7-beta (run as root on the node, it asks for the enrollment token
-shown in the admin area):
+The quickest way is `install.sh node`, see the README: it downloads the agent of the
+release and checks it. Manually, for example with release v1.0.0 (run as root on the
+node, it asks for the enrollment token shown in the admin area). Take the checksum from
+`SHA256SUMS` on the release page:
 
 ```bash
 sudo bash scripts/install-node.sh --panel https://panel.example.com \
-  --url https://github.com/EpicWing/epicwing-panel/releases/download/v0.1.7-beta/epicwing-agent-linux-amd64 \
-  --sha256 992de9747a300d8c5b08d7ae0fae7771a612a9ace638b86efef8ff9466d8d86f
+  --url https://github.com/EpicWing/epicwing-panel/releases/download/v1.0.0/epicwing-agent-linux-amd64 \
+  --sha256 <checksum of epicwing-agent-linux-amd64 from SHA256SUMS>
 ```
 
 Docker must already be installed on the node.
 
-Windows nodes (Windows 10/11, Windows Server 2019 or newer) are set up with
-`scripts/install-windows.ps1`, see [WINDOWS.md](WINDOWS.md).
+### Windows nodes
+
+Windows 10 1809 or newer, Windows 11 and Windows Server 2019 or newer (64-bit) can be
+nodes, without Docker or WSL. In the admin area add a node, switch the install command
+to Windows and run it in PowerShell as administrator. The agent runs as the Windows
+service `EpicWingAgent`, servers live in `C:\ProgramData\EpicWing\servers`. Only
+Windows eggs run there. Details, the list of eggs and what is different from Linux are
+in [WINDOWS.md](WINDOWS.md).
 
 # Updating
+
+With the installer (panel first, then every node):
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update panel
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update node
+```
+
+Windows nodes, in PowerShell as administrator:
+
+```powershell
+$env:EPICWING_ACTION='update'; irm https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install-windows.ps1 | iex
+```
+
+## Manual update
 
 Back up the database first.
 
@@ -272,6 +295,46 @@ sudo -u postgres pg_restore --clean --if-exists -d YOUR_DB /var/backups/epicwing
 ```
 
 Start the panel again afterwards. Everything created after the backup is gone.
+
+# Troubleshooting
+
+**Where are the logs?**
+Panel: `journalctl -u epicwing-panel -n 200`. Linux node: `journalctl -u epicwing-agent -n 200`.
+Windows node: `C:\ProgramData\EpicWing\agent\agent.log`. Installer: `/var/log/epicwing-install.log`.
+
+**A node stays offline.**
+The agent connects to the panel over HTTPS (`/api/agent/ws`), the panel never connects to
+the node. Check on the node that the panel address is reachable
+(`curl -I https://panel.example.com/api/health`) and read the agent log. If nginx only
+lets known addresses reach `/api/agent/`, add the address of the node. A wrong system
+time breaks TLS, check it with `timedatectl`.
+
+**Enrolling fails.**
+An enrollment token works once and expires. Create the node again in the panel and
+copy the new command. A 403 while enrolling usually comes from the nginx allow list
+above.
+
+**"The checksum of the agent does not match".**
+The download is broken or does not belong to this version of the installer. Run the
+command again. If it keeps failing, do not install the file and open an issue.
+
+**A server starts, but nobody can connect.**
+The server listens on the port of its allocation. Open that port (TCP and UDP) in the
+firewall of the node and, at home, forward it on the router. Minecraft gets the port
+written into `server.properties` before every start. If the address of the allocation
+is not the public address of the node, players have to use the public one.
+
+**A server stops with exit code 137.**
+It ran out of memory: give it more memory in its settings, or lower the Java heap in
+the startup command. Eggs start Java with 80 % of the limit for the heap.
+
+**A backup or an install fails with "no space left".**
+The disk of the node is full. Free space or delete old backups. The node page shows how
+full the disk is.
+
+**Windows node: servers do not start after a Windows update.**
+They start again by themselves once the service runs. Check with
+`Get-Service EpicWingAgent` and the agent log.
 
 # Production notes
 
