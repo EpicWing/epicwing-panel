@@ -44,7 +44,8 @@ the leftovers and run the installer again:
 systemctl stop epicwing-panel 2>/dev/null; systemctl disable epicwing-panel 2>/dev/null
 runuser -u postgres -- psql -c 'DROP DATABASE IF EXISTS epicwing' -c 'DROP USER IF EXISTS epicwing'
 rm -rf /opt/epicwing /var/www/epicwing-panel /etc/ssl/epicwing /etc/systemd/system/epicwing-panel.service \
-  /etc/nginx/sites-available/epicwing-panel /etc/nginx/sites-enabled/epicwing-panel
+  /etc/nginx/sites-available/epicwing-panel /etc/nginx/sites-enabled/epicwing-panel \
+  /etc/nginx/conf.d/epicwing-panel.conf
 systemctl daemon-reload && systemctl reload nginx
 ```
 

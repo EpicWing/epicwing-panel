@@ -333,8 +333,11 @@ if [ -n "$LE_EMAIL" ]; then [[ "$LE_EMAIL" =~ $mail_re ]] || die "The Let's Encr
 
 if [ -r /etc/os-release ]; then . /etc/os-release; fi
 detect_pkg
-NGINX_CONF="$(nginx_conf_target)"
-[ ! -e "$NGINX_CONF" ] || die "$NGINX_CONF exists. EpicWing seems to be installed already."
+# nginx is usually not installed yet, so the layout (sites-available or conf.d) is
+# only known after the packages: check both places now, pick the target later.
+for f in /etc/nginx/sites-available/epicwing-panel /etc/nginx/conf.d/epicwing-panel.conf; do
+  [ ! -e "$f" ] || die "$f exists. EpicWing seems to be installed already."
+done
 cd /tmp
 
 banner
@@ -451,6 +454,7 @@ openssl req -x509 -nodes -newkey rsa:2048 -days 825 \
   -subj "/CN=$DOMAIN" -addext "subjectAltName=$SAN" 2>/dev/null
 chmod 600 /etc/ssl/epicwing/key.pem
 
+NGINX_CONF="$(nginx_conf_target)"
 info "Configuring nginx ($NGINX_CONF)"
 ensure_nginx_include
 {
