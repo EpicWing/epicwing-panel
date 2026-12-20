@@ -76,6 +76,14 @@ function Invoke-EpicWingNode {
         }
     }
 
+    # SHA-256 with .NET only: Get-FileHash needs a module that is not always loaded.
+    function Get-Sha256([string]$Path) {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $stream = [IO.File]::OpenRead($Path)
+        try { return -join ($sha.ComputeHash($stream) | ForEach-Object { $_.ToString('X2') }) }
+        finally { $stream.Dispose(); $sha.Dispose() }
+    }
+
     # Downloads the agent, or takes EPICWING_AGENT_FILE (tests, offline installs), and
     # checks it against the checksum of this release.
     function Get-Agent([string]$Target) {
@@ -91,7 +99,7 @@ function Invoke-EpicWingNode {
         }
         $want = if ($env:EPICWING_AGENT_SHA256) { $env:EPICWING_AGENT_SHA256 } else { $AgentSha256 }
         if ($want) {
-            $got = (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash
+            $got = Get-Sha256 $tmp
             if ($got -ne $want.ToUpperInvariant()) {
                 Remove-Item -LiteralPath $tmp -Force
                 throw "The checksum of the agent does not match (got $got)."
