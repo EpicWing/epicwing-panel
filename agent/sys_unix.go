@@ -42,6 +42,15 @@ func bkOwner(fi os.FileInfo) (int, int, bool) {
 	return 0, 0, false
 }
 
+// restoreOwner gives a restored file its owner from the archive. Without the right
+// to do so (agent not root), the file keeps the agent's user.
+func restoreOwner(path string, uid, gid int) error {
+	if err := os.Lchown(path, uid, gid); err != nil && !errors.Is(err, syscall.EPERM) {
+		return err
+	}
+	return nil
+}
+
 func freeMB(path string) (int64, bool) {
 	var st syscall.Statfs_t
 	if err := syscall.Statfs(path, &st); err != nil {

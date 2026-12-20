@@ -383,7 +383,7 @@ func bkRestore(archive, base string) error {
 		default:
 			return fmt.Errorf("unsupported entry type in archive: %q", hdr.Name)
 		}
-		if err := os.Lchown(full, hdr.Uid, hdr.Gid); err != nil && !errors.Is(err, syscall.EPERM) {
+		if err := restoreOwner(full, hdr.Uid, hdr.Gid); err != nil {
 			return err
 		}
 		if err := os.Chmod(full, fs.FileMode(hdr.Mode).Perm()); err != nil {

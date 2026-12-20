@@ -22,6 +22,9 @@ func rootRename(root *os.Root, from, to string) error {
 // bkOwner has no meaning on Windows: files belong to the service account.
 func bkOwner(os.FileInfo) (int, int, bool) { return 0, 0, false }
 
+// restoreOwner does nothing: Windows has no Unix owners, the files belong to the agent.
+func restoreOwner(string, int, int) error { return nil }
+
 func diskFree(path string) (total, free uint64, err error) {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {
