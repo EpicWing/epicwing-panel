@@ -72,7 +72,7 @@ Options, the manual installation, updating and troubleshooting are in
 <a href="docs/assets/screenshot-servers.png"><img src="docs/assets/screenshot-servers.png" alt="Servers" width="49%"></a>
 <a href="docs/assets/screenshot-console.png"><img src="docs/assets/screenshot-console.png" alt="Console and live usage" width="49%"></a>
 <a href="docs/assets/screenshot-marketplace.png"><img src="docs/assets/screenshot-marketplace.png" alt="Marketplace" width="49%"></a>
-<a href="docs/assets/screenshot-ddos.png"><img src="docs/assets/screenshot-ddos.png" alt="Live traffic and DDoS alerts" width="49%"></a>
+<a href="docs/assets/screenshot-traffic.png"><img src="docs/assets/screenshot-traffic.png" alt="Live traffic and alerts" width="49%"></a>
 </p>
 
 ## Bundled eggs
