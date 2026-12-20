@@ -38,6 +38,7 @@ See [Limitations](#limitations).
 
 - **Panel:** a fresh Debian 13 or Ubuntu 24.04 (x86_64) server with a domain or an IP, ports 80 and 443 open
 - **Node:** Debian 13 or Ubuntu 24.04 (x86_64 or ARM64, e.g. Raspberry Pi 4/5 or Oracle Ampere) with Docker already installed (not the snap package), and the enrollment token from the admin area
+- **Windows node (optional):** Windows 10 1809 or newer, Windows 11 or Windows Server 2019 or newer (64-bit), an administrator account. No Docker needed, see [docs/WINDOWS.md](docs/WINDOWS.md)
 - Everything else (PostgreSQL, nginx, TLS, the agent) is set up by the installer
 
 ## Installation
@@ -120,8 +121,15 @@ Discord bots (Python, Node.js), Unturned, Minecraft (Vanilla, Paper, Purpur, Fab
 - Only the Minecraft EULA is handled. When a server stops because it is not accepted,
   the console offers a dialog that links the EULA and sets `eula=true` after a click.
   The panel does not record who accepted.
-- The agent needs access to the Docker socket, which is equivalent to root on the
-  node. Run nodes on dedicated machines.
+- On Linux nodes the agent needs access to the Docker socket, which is equivalent to
+  root on the node. Run nodes on dedicated machines.
+- Windows nodes only run Windows eggs (Paper, Vanilla Minecraft, Discord bot with
+  Node.js). Linux and Pterodactyl eggs do not run there, see the list in
+  [docs/WINDOWS.md](docs/WINDOWS.md). The panel itself needs Linux.
+- On Windows nodes there is no Docker: game servers run as normal programs under the
+  agent's service account (LocalSystem), limited in memory and CPU but not isolated
+  from each other or from the machine. Use Windows nodes for your own servers, not
+  for servers of people you do not trust.
 
 ## Development
 

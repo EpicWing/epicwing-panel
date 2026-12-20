@@ -16,6 +16,26 @@ nodejs.org, checked against the published checksum). Linux eggs cannot run on a
 Windows node, the panel only offers the eggs that fit. For Linux eggs on a Windows
 11 PC there is a second way with WSL, see [WINDOWS-WSL.md](WINDOWS-WSL.md).
 
+## Which eggs run on Windows
+
+Only eggs with an `epicwing/windows:...` image run on a Windows node. The panel
+refuses every other image there. This is the list of the bundled eggs:
+
+| Egg | Windows node | Note |
+|---|---|---|
+| Paper for Windows | yes | Java 25 by default, also Java 8, 17 and 21 |
+| Vanilla Minecraft for Windows | yes | Java 25 by default, also Java 8, 17 and 21 |
+| Discord Bot Node.js for Windows | yes | Node.js 22 or 24 |
+| Paper, Vanilla Minecraft | no | Linux image, use the Windows eggs above |
+| Fabric, Purpur | no | No Windows egg yet |
+| Discord Bot Node.js | no | Linux image, use the Windows egg above |
+| Discord Bot Python | no | No Python runtime for Windows yet |
+| Static Website, Website with HTTPS | no | Linux image (Python) |
+| Unturned | no | No SteamCMD for Windows yet |
+
+Eggs imported from Pterodactyl or other panels use Linux images and do not run on
+a Windows node either.
+
 ## Requirements
 
 - Windows 10 1809 or newer, Windows 11, or Windows Server 2019 or newer, 64-bit
@@ -86,9 +106,11 @@ the panel as well.
 
 - The log of the agent is `C:\ProgramData\EpicWing\agent\agent.log`
 - The servers are normal folders under `C:\ProgramData\EpicWing\servers`. The file
-  manager and SFTP of the panel work as on Linux
-- Game servers on Windows are not isolated from each other the way Docker
-  containers are: they run under the same service account. That is fine for your
-  own servers. For servers of strangers on the same machine, a Linux node is safer
+  manager, backups and the live console work as on Linux. SFTP is off on Windows
+  nodes and has not been tested there yet
+- Game servers on Windows are not isolated the way Docker containers are: they run
+  under the service account of the agent (LocalSystem), so a plugin or mod can do
+  anything on the machine. That is fine for your own servers. For servers of
+  people you do not trust, use a Linux node
 - Windows updates that restart the machine stop the servers for that time. They
   start again by themselves afterwards
