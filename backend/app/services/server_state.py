@@ -1,5 +1,6 @@
 """Turn state messages of an agent into the status of the servers."""
 
+import time
 import uuid
 
 from sqlalchemy import select
@@ -10,6 +11,22 @@ from app.models import Server
 from app.models.egg import Egg
 from app.services import auto_restart
 from app.services.startup_ready import done_texts
+
+# Removals the panel asked for itself, for example to recreate the container on a
+# start. Their "removed" event can arrive after the status is already "starting" and
+# must not turn the server into an error. The panel runs as one process.
+OWN_REMOVAL_SECONDS = 60
+_own_removals: dict[str, float] = {}
+
+
+def expect_removal(name: str) -> None:
+    """Called right before the panel removes a container itself."""
+    _own_removals[name] = time.monotonic()
+
+
+def _is_own_removal(name: str) -> bool:
+    at = _own_removals.pop(name, None)
+    return at is not None and time.monotonic() - at < OWN_REMOVAL_SECONDS
 
 
 def next_status(
@@ -49,6 +66,8 @@ def apply_state(db: Session, node_id: uuid.UUID, frame: StateFrame) -> str | Non
     try:
         server_id = uuid.UUID(frame.name)
     except ValueError:
+        server_id = None
+    if server_id is not None and frame.state == "removed" and _is_own_removal(frame.name):
         server_id = None
     if server_id is not None:
         # populate_existing: this session lives long, other requests change the status.

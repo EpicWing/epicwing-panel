@@ -44,6 +44,7 @@ from app.services import (
     lifecycle,
     node_limits,
     secretvars,
+    server_state,
     transfer,
     web_sync,
 )
@@ -565,6 +566,7 @@ async def _agent(
 
 async def _remove_container(server: Server, skip_offline: bool = False) -> None:
     """Removes the container. A container that is already missing counts as success."""
+    server_state.expect_removal(lifecycle.container_name(server.id))
     try:
         result = await _send(server, "container.remove")
     except HTTPException as exc:

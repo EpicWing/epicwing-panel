@@ -228,6 +228,7 @@ def test_tickets_are_bound_to_the_server_and_single_use():
         ("offline", "exited", 1, (None, None)),
         ("running", "removed", None, ("error", "The container was removed.")),
         ("installing", "removed", None, (None, None)),
+        ("stopping", "removed", None, ("error", "The container was removed.")),
         ("offline", "removed", None, (None, None)),
         ("running", "created", None, ("offline", None)),
         ("offline", "created", None, (None, None)),

@@ -253,3 +253,38 @@ def test_settings_can_be_read_and_changed(client, game):
     assert bad.status_code == 422
     too_fast = client.patch(game.url, json={"auto_restart_delay": 1}, headers=game.headers)
     assert too_fast.status_code == 422
+
+
+def _removed(db_session, game, status):
+    server = _set(db_session, game, status=status)
+    frame = StateFrame(type="state", name=game.id, state="removed")
+    return apply_state(db_session, server.node_id, frame)
+
+
+def test_own_removal_during_start_is_no_error(db_session, game, monkeypatch):
+    # A start recreates the container; its "removed" event may come after "starting".
+    server_state = importlib.import_module("app.services.server_state")
+    monkeypatch.setattr(server_state, "_own_removals", {})
+    server_state.expect_removal(game.id)
+    assert _removed(db_session, game, "starting") is None
+    assert _row(db_session, game).status == "starting"
+    # Only once: a removal nobody asked for is an error again.
+    assert _removed(db_session, game, "starting") == "error"
+
+
+def test_own_removal_is_forgotten_after_a_while(db_session, game, monkeypatch):
+    server_state = importlib.import_module("app.services.server_state")
+    monkeypatch.setattr(server_state, "_own_removals", {})
+    server_state.expect_removal(game.id)
+    later = time.monotonic() + server_state.OWN_REMOVAL_SECONDS + 1
+    monkeypatch.setattr(server_state.time, "monotonic", lambda: later)
+    assert _removed(db_session, game, "running") == "error"
+
+
+def test_start_marks_its_removal_as_expected(client, db_session, game, monkeypatch):
+    server_state = importlib.import_module("app.services.server_state")
+    monkeypatch.setattr(server_state, "_own_removals", {})
+    _set(db_session, game, status="offline")
+    r = client.post(f"{game.url}/power", json={"action": "start"}, headers=game.headers)
+    assert r.status_code < 300, r.text
+    assert game.id in server_state._own_removals
