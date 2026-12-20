@@ -331,6 +331,28 @@ func bkRestore(archive, base string) error {
 		return err
 	}
 
+	// All handles inside staging are closed again before the swap: Windows cannot
+	// rename a folder that is still open.
+	if err := bkExtract(archive, staging); err != nil {
+		return err
+	}
+
+	if err := os.Rename(base, old); err != nil {
+		return err
+	}
+	if err := os.Rename(staging, base); err != nil {
+		_ = os.Rename(old, base)
+		return err
+	}
+	swapped = true
+	if err := os.RemoveAll(old); err != nil {
+		log.Printf("restore: could not remove %s: %v", old, err)
+	}
+	return nil
+}
+
+// bkExtract unpacks archive into the existing folder staging.
+func bkExtract(archive, staging string) error {
 	f, err := os.Open(archive)
 	if err != nil {
 		return err
@@ -390,18 +412,6 @@ func bkRestore(archive, base string) error {
 			return err
 		}
 		_ = os.Chtimes(full, hdr.ModTime, hdr.ModTime)
-	}
-
-	if err := os.Rename(base, old); err != nil {
-		return err
-	}
-	if err := os.Rename(staging, base); err != nil {
-		_ = os.Rename(old, base)
-		return err
-	}
-	swapped = true
-	if err := os.RemoveAll(old); err != nil {
-		log.Printf("restore: could not remove %s: %v", old, err)
 	}
 	return nil
 }
