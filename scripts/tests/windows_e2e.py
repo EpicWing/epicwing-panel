@@ -3,12 +3,14 @@
 The panel runs on the same Windows machine (127.0.0.1:8010). This script does what an
 administrator does in the web interface: add a node, run the Windows install command,
 create a server from the bundled "Paper for Windows" egg, install and start it, and
-check that players could connect. It talks to the same API as the browser.
+check that players could connect. Then the live console, the file manager and a backup
+with restore. It talks to the same API as the browser.
 
 Usage: python windows_e2e.py <path of install-windows.ps1> <path of epicwing-agent.exe>
 """
 
 import base64
+import json
 import os
 import socket
 import subprocess
@@ -16,6 +18,7 @@ import sys
 import time
 
 import httpx
+from websockets.sync.client import connect
 
 PANEL = "http://127.0.0.1:8010"
 EMAIL = "admin@example.com"
@@ -36,6 +39,97 @@ def wait(what: str, check, timeout: float, every: float = 2.0):
             return last
         time.sleep(every)
     raise SystemExit(f"timed out after {timeout:.0f}s waiting for {what} (last: {last!r})")
+
+
+def check_console(panel: "Panel", sid: str) -> None:
+    """Opens the live console like the browser does and runs a command in it."""
+    ticket = panel.call("POST", f"/api/servers/{sid}/console/ticket")["ticket"]
+    url = f"{PANEL.replace('http', 'ws', 1)}/api/servers/{sid}/console?ticket={ticket}"
+    marker = "e2e-console-check"
+    with connect(url, additional_headers={"Origin": PANEL}, open_timeout=30) as ws:
+        ws.send(json.dumps({"type": "input", "data": f"say {marker}"}))
+        deadline = time.monotonic() + 60
+        seen = ""
+        while time.monotonic() < deadline:
+            try:
+                msg = json.loads(ws.recv(timeout=5))
+            except TimeoutError:
+                continue
+            if msg.get("type") == "error":
+                raise SystemExit(f"console error: {msg.get('message')}")
+            if msg.get("type") == "output":
+                seen = (seen + msg.get("data", ""))[-20000:]
+                if marker in seen:
+                    print("the console shows output and runs commands")
+                    return
+    raise SystemExit(f"{marker!r} did not show up in the console:\n{seen[-2000:]}")
+
+
+def write_text(panel: "Panel", sid: str, path: str, text: str) -> None:
+    data = base64.b64encode(text.encode()).decode()
+    panel.call("PUT", f"/api/servers/{sid}/files/content", json={"path": path, "data": data})
+
+
+def read_text(panel: "Panel", sid: str, path: str) -> str:
+    raw = panel.call("GET", f"/api/servers/{sid}/files/content", params={"path": path})
+    return base64.b64decode(raw["data"]).decode()
+
+
+def names(panel: "Panel", sid: str, path: str) -> set[str]:
+    listing = panel.call("GET", f"/api/servers/{sid}/files", params={"path": path})
+    return {e["name"] for e in listing["entries"]}
+
+
+def check_files(panel: "Panel", sid: str) -> None:
+    """Folder, write, list, rename and delete through the file manager."""
+    panel.call("POST", f"/api/servers/{sid}/files/folder", json={"path": "e2e"})
+    write_text(panel, sid, "e2e/a.txt", "hello from the file manager\n")
+    if names(panel, sid, "e2e") != {"a.txt"}:
+        raise SystemExit(f"unexpected listing of e2e: {names(panel, sid, 'e2e')}")
+    panel.call(
+        "POST", f"/api/servers/{sid}/files/rename", json={"path": "e2e/a.txt", "to": "e2e/b.txt"}
+    )
+    if read_text(panel, sid, "e2e/b.txt") != "hello from the file manager\n":
+        raise SystemExit("the renamed file has the wrong content")
+    panel.call("POST", f"/api/servers/{sid}/files/delete", json={"path": "e2e", "recursive": True})
+    if "e2e" in names(panel, sid, ""):
+        raise SystemExit("the folder e2e is still there after deleting it")
+    print("folder, write, list, rename and delete work")
+
+
+def check_backup(panel: "Panel", sid: str) -> None:
+    """Creates a backup, changes a file, restores the backup and checks the file."""
+    panel.call("PATCH", f"/api/servers/{sid}", json={"backup_limit": 2})
+    write_text(panel, sid, "marker.txt", "before\n")
+    backup = panel.call("POST", f"/api/servers/{sid}/backups", json={"name": "e2e"})
+    bid = backup["id"]
+
+    def finished():
+        b = panel.call("GET", f"/api/servers/{sid}/backups/{bid}")
+        if b["status"] == "failed":
+            raise SystemExit(f"backup failed: {b['error']}")
+        return b if b["status"] == "ok" else None
+
+    b = wait("the backup", finished, 300, 3)
+    print(f"backup done, {b['size_bytes']} bytes")
+
+    write_text(panel, sid, "marker.txt", "after\n")
+    panel.call("POST", f"/api/servers/{sid}/files/delete", json={"path": "eula.txt"})
+    panel.call("POST", f"/api/servers/{sid}/backups/{bid}/restore")
+
+    def restored():
+        r = panel.call("GET", f"/api/servers/{sid}/backups/{bid}/restore")
+        if r["state"] == "failed":
+            raise SystemExit(f"restore failed: {r['error']}")
+        return r if r["state"] == "ok" else None
+
+    wait("the restore", restored, 300, 3)
+    if read_text(panel, sid, "marker.txt") != "before\n":
+        raise SystemExit("marker.txt does not have the content from the backup")
+    if "eula.txt" not in names(panel, sid, ""):
+        raise SystemExit("eula.txt did not come back with the restore")
+    panel.http.delete(f"/api/servers/{sid}/backups/{bid}").raise_for_status()
+    print("restore brought back the old files, backup deleted")
 
 
 class Panel:
@@ -138,8 +232,7 @@ def main() -> None:
     wait("the install", installed, 600, 5)
 
     step("Accepting the EULA through the file manager, then starting")
-    data = base64.b64encode(b"eula=true\n").decode()
-    panel.call("PUT", f"/api/servers/{sid}/files/content", json={"path": "eula.txt", "data": data})
+    write_text(panel, sid, "eula.txt", "eula=true\n")
     panel.call("POST", f"/api/servers/{sid}/power", json={"action": "start"})
 
     def reachable():
@@ -155,21 +248,29 @@ def main() -> None:
     s = wait(f"Minecraft on port {PORT}", reachable, 600, 5)
     print(f"server status {s['status']}, port {PORT} answers")
 
-    raw = panel.call(
-        "GET", f"/api/servers/{sid}/files/content", params={"path": "server.properties"}
-    )
-    props = base64.b64decode(raw["data"]).decode()
+    props = read_text(panel, sid, "server.properties")
     if f"server-port={PORT}" not in props:
         raise SystemExit(f"the panel did not write the port into server.properties:\n{props}")
     print("server.properties has the port from the panel")
 
-    step("Stopping and deleting the server")
+    step("Live console: a command and its output")
+    check_console(panel, sid)
+
+    step("Stopping the server")
     panel.call("POST", f"/api/servers/{sid}/power", json={"action": "stop"})
     wait(
         "the stop",
         lambda: panel.call("GET", f"/api/servers/{sid}")["status"] == "offline",
         120,
     )
+
+    step("File manager")
+    check_files(panel, sid)
+
+    step("Backup and restore")
+    check_backup(panel, sid)
+
+    step("Deleting the server")
     panel.http.delete(f"/api/servers/{sid}").raise_for_status()
     print("\nWindows end-to-end test passed")
 
