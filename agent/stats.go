@@ -89,54 +89,75 @@ func (c *consoleManager) statsAllLoop(ctx context.Context) {
 			return
 		case <-ticker.C:
 			names, err := c.containers.ManagedNames(ctx)
-			if err != nil {
+			if err != nil || len(names) == 0 {
 				continue
 			}
-			for _, name := range names {
-				c.sampleStats(ctx, name)
-			}
+			c.sampleMany(ctx, names)
 		}
 	}
 }
 
 func (c *consoleManager) sampleStats(ctx context.Context, name string) {
-	state, _, err := c.containers.Status(ctx, name)
-	if err != nil {
-		return
-	}
-	if state != "running" {
-		// Stopped: only the disk size, and only when the cache has expired.
-		if c.diskDue(name) {
-			c.send(map[string]any{"type": "disk", "name": name, "disk_used_bytes": c.diskUsage(name)})
+	c.sampleMany(ctx, []string{name})
+}
+
+// containerInfo is what one inspect call tells about a managed container.
+type containerInfo struct {
+	status    string
+	startedAt string
+	pid       int
+}
+
+// containerUsage is one line of docker stats.
+type containerUsage struct {
+	cpu                     float64
+	memoryUsed, memoryLimit int64
+	networkRx, networkTx    int64
+}
+
+const inspectStatsFormat = `{{.Name}}|{{index .Config.Labels "` + managedLabel + `"}}|{{.State.Status}}|{{.State.StartedAt}}|{{.State.Pid}}`
+const usageStatsFormat = "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}|{{.NetIO}}"
+
+// sampleMany sends one stats frame per container. It needs two docker calls for
+// all containers together (inspect and stats), not several per container: every
+// docker CLI call costs a process plus work in dockerd, every two seconds.
+func (c *consoleManager) sampleMany(ctx context.Context, names []string) {
+	infos := inspectContainers(ctx, names)
+	var running []string
+	for _, name := range names {
+		info, ok := infos[name]
+		if !ok {
+			continue
 		}
+		if info.status != "running" {
+			// Stopped: only the disk size, and only when the cache has expired.
+			if c.diskDue(name) {
+				c.send(map[string]any{"type": "disk", "name": name, "disk_used_bytes": c.diskUsage(name)})
+			}
+			continue
+		}
+		running = append(running, name)
+	}
+	if len(running) == 0 {
 		return
 	}
-	out, err := runDocker(ctx, "stats", "--no-stream", "--format", "{{.CPUPerc}}|{{.MemUsage}}|{{.NetIO}}", name)
-	if err != nil {
-		return
+	usage := containerStats(ctx, running)
+	for _, name := range running {
+		if u, ok := usage[name]; ok {
+			c.sendStats(name, infos[name], u)
+		}
 	}
-	fields := strings.SplitN(strings.TrimSpace(out), "|", 3)
-	if len(fields) != 3 {
-		return
-	}
-	cpu, ok := parsePercent(fields[0])
-	if !ok {
-		return
-	}
-	memoryUsed, memoryLimit := parsePair(fields[1])
-	networkRx, networkTx := parsePair(fields[2])
-	startedAt := ""
-	if started, err := runDocker(ctx, "inspect", "-f", "{{.State.StartedAt}}", name); err == nil {
-		startedAt = strings.TrimSpace(started)
-	}
+}
+
+func (c *consoleManager) sendStats(name string, info containerInfo, u containerUsage) {
 	frame := map[string]any{
-		"type": "stats", "name": name, "cpu_percent": cpu,
-		"memory_used_bytes": memoryUsed, "memory_limit_bytes": memoryLimit,
-		"disk_used_bytes": c.diskUsage(name), "network_rx_bytes": networkRx,
-		"network_tx_bytes": networkTx, "started_at": startedAt,
+		"type": "stats", "name": name, "cpu_percent": u.cpu,
+		"memory_used_bytes": u.memoryUsed, "memory_limit_bytes": u.memoryLimit,
+		"disk_used_bytes": c.diskUsage(name), "network_rx_bytes": u.networkRx,
+		"network_tx_bytes": u.networkTx, "started_at": info.startedAt,
 	}
 	// Packet and protocol counters of the container; left out if they cannot be read.
-	if counters := readContainerNet(ctx, name); counters != nil {
+	if counters := readNetOfPid(info.pid); counters != nil {
 		frame["net"] = counters
 	}
 	// Console line counters of the last window, see floodwatch.go.
@@ -145,6 +166,81 @@ func (c *consoleManager) sampleStats(ctx context.Context, name string) {
 		frame["console"] = flood
 	}
 	c.send(frame)
+}
+
+// inspectContainers returns status, start time and pid of the managed containers.
+// One container that vanished between listing and inspecting makes docker fail the
+// whole call, so then each one is asked on its own.
+func inspectContainers(ctx context.Context, names []string) map[string]containerInfo {
+	out, err := runDocker(ctx, append([]string{"inspect", "--format", inspectStatsFormat}, names...)...)
+	if err != nil && len(names) > 1 {
+		result := map[string]containerInfo{}
+		for _, name := range names {
+			for k, v := range inspectContainers(ctx, []string{name}) {
+				result[k] = v
+			}
+		}
+		return result
+	}
+	if err != nil {
+		return nil
+	}
+	return parseInspectStats(out)
+}
+
+func parseInspectStats(out string) map[string]containerInfo {
+	result := map[string]containerInfo{}
+	for _, line := range strings.Split(out, "\n") {
+		parts := strings.Split(strings.TrimSpace(line), "|")
+		if len(parts) != 5 || parts[1] != "true" {
+			continue
+		}
+		name := strings.TrimPrefix(parts[0], "/")
+		if !containerNameRe.MatchString(name) {
+			continue
+		}
+		pid, _ := strconv.Atoi(parts[4])
+		result[name] = containerInfo{status: parts[2], startedAt: parts[3], pid: pid}
+	}
+	return result
+}
+
+// containerStats runs one docker stats for all running containers.
+func containerStats(ctx context.Context, names []string) map[string]containerUsage {
+	out, err := runDocker(ctx, append([]string{"stats", "--no-stream", "--format", usageStatsFormat}, names...)...)
+	if err != nil && len(names) > 1 {
+		result := map[string]containerUsage{}
+		for _, name := range names {
+			for k, v := range containerStats(ctx, []string{name}) {
+				result[k] = v
+			}
+		}
+		return result
+	}
+	if err != nil {
+		return nil
+	}
+	return parseUsageStats(out)
+}
+
+func parseUsageStats(out string) map[string]containerUsage {
+	result := map[string]containerUsage{}
+	for _, line := range strings.Split(out, "\n") {
+		fields := strings.SplitN(strings.TrimSpace(line), "|", 4)
+		if len(fields) != 4 {
+			continue
+		}
+		cpu, ok := parsePercent(fields[1])
+		if !ok {
+			continue
+		}
+		var u containerUsage
+		u.cpu = cpu
+		u.memoryUsed, u.memoryLimit = parsePair(fields[2])
+		u.networkRx, u.networkTx = parsePair(fields[3])
+		result[strings.TrimPrefix(fields[0], "/")] = u
+	}
+	return result
 }
 
 func (c *consoleManager) measureDisk(name string) int64 {

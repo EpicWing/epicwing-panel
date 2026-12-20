@@ -413,6 +413,7 @@ type inspectData struct {
 		Running   bool
 		ExitCode  int
 		StartedAt string
+		Pid       int // always 0: no network namespace to read on Windows
 	}
 	HostConfig struct {
 		PortBindings map[string][]map[string]string
@@ -646,6 +647,7 @@ func (e *procEngine) cmdStats(format string, names []string) (string, error) {
 			}
 		}
 		data := map[string]string{
+			"Name":     name,
 			"CPUPerc":  fmt.Sprintf("%.2f%%", cpu),
 			"MemUsage": fmt.Sprintf("%dB / %dB", mem, memLimit),
 			"NetIO":    "0B / 0B",

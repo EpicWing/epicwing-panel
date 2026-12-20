@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"os"
 	"strconv"
 	"strings"
@@ -110,15 +109,11 @@ func buildNetCounters(dev, snmp, netstat string) containerNetCounters {
 	return out
 }
 
-// readContainerNet returns nil if the container has no process or its namespace
-// cannot be read.
-func readContainerNet(ctx context.Context, name string) containerNetCounters {
-	out, err := runDocker(ctx, "inspect", "-f", "{{.State.Pid}}", name)
-	if err != nil {
-		return nil
-	}
-	pid, err := strconv.Atoi(strings.TrimSpace(out))
-	if err != nil || pid <= 0 {
+// readNetOfPid reads the counters of the network namespace of a container's
+// process (the stats loop already knows the pid from its inspect call). It returns
+// nil if the container has no process or its namespace cannot be read.
+func readNetOfPid(pid int) containerNetCounters {
+	if pid <= 0 {
 		return nil
 	}
 	base := "/proc/" + strconv.Itoa(pid) + "/net/"

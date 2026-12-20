@@ -301,6 +301,16 @@ func TestProcEngineStatsAndPorts(t *testing.T) {
 	if limit != 512<<20 || used <= 0 {
 		t.Fatalf("memory = %q (%d / %d)", f[1], used, limit)
 	}
+
+	// The stats loop asks for all servers at once with these formats.
+	infos := inspectContainers(ctx, []string{"srv7"})
+	if infos["srv7"].status != "running" || infos["srv7"].startedAt == "" {
+		t.Fatalf("inspect for stats = %+v", infos)
+	}
+	usage := containerStats(ctx, []string{"srv7"})
+	if u, ok := usage["srv7"]; !ok || u.memoryLimit != 512<<20 {
+		t.Fatalf("stats by name = %+v", usage)
+	}
 }
 
 func TestExpandStartup(t *testing.T) {
