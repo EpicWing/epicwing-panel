@@ -29,6 +29,15 @@ def _is_own_removal(name: str) -> bool:
     return at is not None and time.monotonic() - at < OWN_REMOVAL_SECONDS
 
 
+def reset_interrupted_installs(db: Session) -> None:
+    """After a restart of the panel nothing waits for an installation any more. Without
+    this the server would stay "installing" and could not even be deleted."""
+    for server in db.scalars(select(Server).where(Server.status == "installing")):
+        server.status = "error"
+        server.last_error = "The panel restarted during the installation. Install it again."
+    db.commit()
+
+
 def next_status(
     status: str, state: str, exit_code: int | None, hold: bool = False
 ) -> tuple[str | None, str | None]:

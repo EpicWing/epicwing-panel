@@ -136,7 +136,7 @@ def test_agent_error_sets_the_error_state(client, server, broker):
     assert client.get(server.url).json()["last_error"] is None
 
 
-def test_install_timeout_keeps_installing(client, server, broker):
+def test_install_timeout_can_be_repeated(client, server, broker):
     egg_id = client.get(server.url).json()["egg_id"]
     script = client.patch(
         f"/api/eggs/{egg_id}", json={"install_script": "sleep 1"}, headers=server.headers
@@ -145,9 +145,37 @@ def test_install_timeout_keeps_installing(client, server, broker):
     broker.timeouts.add("container.install")
     response = _post(client, server, "/install")
     assert response.status_code == 504
-    assert _status(client, server) == "installing"
+    assert _status(client, server) == "error"
     install_index = [c[0] for c in broker.calls].index("container.install")
     assert broker.timeouts_seen[install_index] > 90
+    broker.timeouts.clear()
+    assert _post(client, server, "/install").json()["status"] == "offline"
+
+
+def test_install_is_refused_while_another_action_runs(client, server, broker):
+    from app.api import servers as servers_api
+
+    lock = asyncio.Lock()
+    asyncio.run(lock.acquire())
+    servers_api._locks[uuid.UUID(server.id)] = lock
+    try:
+        response = _post(client, server, "/install")
+    finally:
+        servers_api._locks.clear()
+    assert response.status_code == 409
+    assert broker.calls == []
+
+
+def test_panel_restart_frees_an_interrupted_install(client, server, db_session):
+    from app.services import server_state
+
+    row = db_session.get(Server, uuid.UUID(server.id))
+    row.status = "installing"
+    db_session.commit()
+    server_state.reset_interrupted_installs(db_session)
+    body = client.get(server.url).json()
+    assert body["status"] == "error" and "Install it again" in body["last_error"]
+    assert _post(client, server, "/install").json()["status"] == "offline"
 
 
 def test_offline_node_gives_409(client, server, broker):

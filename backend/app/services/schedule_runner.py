@@ -23,6 +23,11 @@ from app.services.schedules import POWER_ACTIONS
 log = logging.getLogger(__name__)
 
 ONLINE = {"running", "starting"}
+# A node runs two backups at a time. Schedules often start at the same minute, so the
+# others wait for their turn instead of failing.
+BACKUP_BUSY = "Too many backup operations are running on this node."
+BACKUP_RETRY_SECONDS = 30
+BACKUP_RETRIES = 240  # two hours
 # Schedules that are running in this process right now. Stops double runs.
 _running: set[uuid.UUID] = set()
 
@@ -45,7 +50,28 @@ def open_session() -> Session:
     return Session(get_engine(), expire_on_commit=False)
 
 
-async def run_task(db: Session, server: Server, task: ScheduleTask) -> None:
+async def _backup(
+    db: Session, server: Server, ignored: str, sleep: Callable[[float], Awaitable[None]]
+) -> None:
+    for attempt in range(BACKUP_RETRIES + 1):
+        try:
+            await perform_backup(db, server, None, ignored, False, None)
+            return
+        except HTTPException as exc:
+            if exc.detail != BACKUP_BUSY or attempt == BACKUP_RETRIES:
+                raise
+        await sleep(BACKUP_RETRY_SECONDS)
+        db.refresh(server)
+        if server.deleted_at is not None:
+            raise TaskError("The server was deleted.")
+
+
+async def run_task(
+    db: Session,
+    server: Server,
+    task: ScheduleTask,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> None:
     if task.action == "power":
         if task.payload not in POWER_ACTIONS:
             raise TaskError("Unknown power action.")
@@ -60,7 +86,7 @@ async def run_task(db: Session, server: Server, task: ScheduleTask) -> None:
         except (AgentOffline, TimeoutError, ConsoleError) as exc:
             raise TaskError(str(exc) or type(exc).__name__) from None
     elif task.action == "backup":
-        await perform_backup(db, server, None, task.payload, False, None)
+        await _backup(db, server, task.payload, sleep)
     else:
         raise TaskError("Unknown task type.")
 
@@ -120,7 +146,7 @@ async def _run(
         if task.time_offset:
             await sleep(task.time_offset)
         try:
-            await run_task(db, server, task)
+            await run_task(db, server, task, sleep)
         except (HTTPException, TaskError) as exc:
             reason = str(exc.detail) if isinstance(exc, HTTPException) else str(exc)
             failures.append(f"task {task.sequence} ({task.action}): {reason}")

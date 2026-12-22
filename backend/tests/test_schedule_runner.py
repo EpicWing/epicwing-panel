@@ -109,6 +109,27 @@ def test_a_failure_stops_the_schedule(db_session, server, calls, monkeypatch):
     assert calls == []
 
 
+def test_a_backup_waits_while_the_node_is_busy(db_session, server, calls, monkeypatch):
+    answers = [HTTPException(409, schedule_runner.BACKUP_BUSY)] * 2
+
+    async def busy(db, srv, name, ignored, is_locked, created_by):
+        if answers:
+            raise answers.pop()
+        calls.append(("backup", ignored))
+
+    monkeypatch.setattr(schedule_runner, "perform_backup", busy)
+    sid = _prepare(db_session, server, tasks=[("backup", "", 0, False)])
+    result, slept = _run(db_session, sid)
+    assert result.state == "ok" and calls == [("backup", "")]
+    assert slept == [schedule_runner.BACKUP_RETRY_SECONDS] * 2
+
+
+def test_the_busy_text_matches_the_backup_api():
+    from app.api.backups import BACKUP_ERRORS
+
+    assert schedule_runner.BACKUP_BUSY in [text for _, _, text in BACKUP_ERRORS]
+
+
 def test_continue_on_failure_keeps_going(db_session, server, calls, monkeypatch):
     async def boom(db, srv, action):
         raise HTTPException(409, "nope")

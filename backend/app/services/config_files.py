@@ -9,6 +9,7 @@ log line. The panel reads and writes the files through the agent's normal file
 commands, so this works with every agent version.
 """
 
+import asyncio
 import base64
 import json
 import logging
@@ -324,7 +325,8 @@ async def apply_all(send: Send, files: list[ConfigFile], ctx: Context) -> list[s
                 if entry.parser not in CREATABLE:
                     continue
                 text = ""
-            new = APPLY[entry.parser](text, changes)
+            # In a thread: a large YAML file takes seconds and must not stop the panel.
+            new = await asyncio.to_thread(APPLY[entry.parser], text, changes)
             if new == text:
                 continue
             payload = base64.b64encode(new.encode("utf-8")).decode("ascii")

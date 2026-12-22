@@ -191,6 +191,19 @@ def test_port_must_be_free_and_on_the_target(client, db_session, setup):
     assert response.status_code == 409
 
 
+def test_limits_of_the_new_node_count(client, db_session, setup):
+    s = setup
+    node = db_session.get(Node, uuid.UUID(s.target))
+    node.ram_limit_mb = 512
+    db_session.commit()
+    response = _start(client, s)
+    assert response.status_code == 409 and "Not enough memory" in response.json()["detail"]
+    assert s.started == []
+    node.ram_limit_mb = 4096
+    db_session.commit()
+    assert _start(client, s).status_code == 202
+
+
 def test_local_backups_need_confirmation(client, db_session, setup):
     s = setup
     kept = ServerBackup(server_id=s.server.id, name="s3", status="ok", remote_state="ok")
