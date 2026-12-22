@@ -13,6 +13,7 @@ The first stable release. Windows machines can be nodes, deleted servers can be 
 - Linux eggs on a Windows 11 PC: `scripts/install-windows-wsl.ps1` sets up WSL 2 with Docker and the normal Linux agent. See `docs/WINDOWS-WSL.md`
 - The node installer checks WSL: systemd has to run, the data folder must not be on a Windows drive, and WSL must use the mirrored network mode
 - Server settings are one column: general, then restarts and limits, then the danger zone with moving, reinstalling and deleting. The Transfer tab is gone, moving to another node is in Settings. The SFTP details are under Files
+- Scheduled backups rotate: when the backup limit of the server is reached, the new backup replaces the oldest one that is not locked. Before, every scheduled backup failed from then on. The old one is only deleted after the new one is finished, so for that time the node needs room for one more. Lock the backups you want to keep
 - The DDoS tab is called Traffic
 - Files: the SFTP access is a button next to New Folder and opens in a dialog, instead of a box below the file list
 

@@ -39,6 +39,7 @@ BackupsDownload = Annotated[ServerAccess, Depends(server_access(ServerPermission
 
 MAX_LISTED = 200
 REFRESH_LIMIT = 5
+ROTATE_MAX = 2
 
 log = logging.getLogger(__name__)
 
@@ -189,6 +190,78 @@ def _finish(backup: ServerBackup, state: str, error: str | None = None) -> None:
     backup.completed_at = datetime.now(UTC)
 
 
+def _used(db: Session, server_id: uuid.UUID) -> int:
+    """How many backups count against the limit."""
+    query = (
+        select(func.count())
+        .select_from(ServerBackup)
+        .where(ServerBackup.server_id == server_id, ServerBackup.status != "failed")
+    )
+    return db.scalar(query) or 0
+
+
+def _oldest_replaceable(
+    db: Session, server_id: uuid.UUID, keep: uuid.UUID | None = None
+) -> ServerBackup | None:
+    """The oldest backup a scheduled one may replace. Never a locked one, and none that
+    is being uploaded or restored right now."""
+    rows = db.scalars(
+        select(ServerBackup)
+        .where(
+            ServerBackup.server_id == server_id,
+            ServerBackup.status == "ok",
+            ServerBackup.is_locked.is_(False),
+            or_(ServerBackup.remote_state.is_(None), ServerBackup.remote_state != "uploading"),
+        )
+        .order_by(ServerBackup.created_at, ServerBackup.id)
+        .execution_options(populate_existing=True)
+    )
+    return next((row for row in rows if row.id != keep and row.id not in _fetching), None)
+
+
+async def _remove_files(db: Session, server: Server, backup: ServerBackup) -> None:
+    """Deletes the archive in the object storage and on the node, not the entry."""
+    if backup.remote_state == "ok" and backup.remote_key:
+        try:
+            await asyncio.to_thread(s3.delete_object, s3.load_config(db), backup.remote_key)
+        except s3.S3Error as exc:
+            raise HTTPException(
+                status.HTTP_502_BAD_GATEWAY, f"The object storage refused the delete: {exc}"
+            ) from None
+    if backup.local:
+        _data(await _send(server, "backup.delete", _params(server, backup)))
+
+
+async def _rotate(db: Session, server: Server, keep: uuid.UUID) -> None:
+    """After a scheduled backup is finished, the oldest ones make room for it. A failed
+    backup never gets here, so it never costs an older one."""
+    try:
+        async with _exclusive(server.id):
+            # Two at most: one for this backup, one that an earlier run could not delete.
+            for _ in range(ROTATE_MAX):
+                if _used(db, server.id) <= server.backup_limit:
+                    return
+                old = _oldest_replaceable(db, server.id, keep)
+                if old is None:
+                    return
+                name = old.name
+                await _remove_files(db, server, old)
+                db.delete(old)
+                db.commit()
+                audit.record(
+                    db,
+                    "server.backup.rotate",
+                    target_type="server",
+                    target_id=str(server.id),
+                    details={"name": server.name, "backup": name},
+                )
+                db.commit()
+    except HTTPException as exc:
+        # The new backup is fine either way. The next scheduled one tries again.
+        db.rollback()
+        log.warning("old backup of server %s was not deleted: %s", server.id, exc.detail)
+
+
 async def _refresh(db: Session, server: Server, backup: ServerBackup) -> None:
     """Asks the agent for the state of a running backup and writes it to the DB."""
     if backup.status != "running":
@@ -215,6 +288,9 @@ async def _refresh(db: Session, server: Server, backup: ServerBackup) -> None:
         return
     db.commit()
     if state == "ok":
+        if backup.created_by is None:
+            # Before the upload: the node deletes nothing while a transfer runs.
+            await _rotate(db, server, keep=backup.id)
         await _start_upload(db, server, backup)
 
 
@@ -419,20 +495,21 @@ def _audit(
 @router.get("/{server_id}/backups")
 async def list_backups(auth: BackupsView, db: DbSession) -> BackupList:
     server = auth.server
-    rows = list(
-        db.scalars(
-            select(ServerBackup)
-            .where(ServerBackup.server_id == server.id)
-            .order_by(ServerBackup.created_at.desc())
-            .limit(MAX_LISTED)
-        )
+    query = (
+        select(ServerBackup)
+        .where(ServerBackup.server_id == server.id)
+        .order_by(ServerBackup.created_at.desc())
+        .limit(MAX_LISTED)
     )
+    rows = list(db.scalars(query))
     # Only uploads that were already running: one started just now has nothing to report.
     uploading = [r for r in rows if r.remote_state == "uploading"][:REFRESH_LIMIT]
     for row in [r for r in rows if r.status == "running"][:REFRESH_LIMIT]:
         await _refresh(db, server, row)
     for row in uploading:
         await _refresh_upload(db, server, row)
+    # Again from the database: a finished scheduled backup may have replaced an old one.
+    rows = list(db.scalars(query))
     return BackupList(limit=server.backup_limit, items=[BackupOut.model_validate(r) for r in rows])
 
 
@@ -444,21 +521,21 @@ async def perform_backup(
     is_locked: bool,
     created_by: uuid.UUID | None,
 ) -> ServerBackup:
-    """Creates a backup. The endpoint and the schedules use the same logic."""
+    """Creates a backup. The endpoint and the schedules use the same logic.
+
+    Without created_by it is a scheduled one: at the limit it replaces the oldest backup
+    that is not locked, as soon as it is finished."""
     _check_available(server)
     if server.backup_limit <= 0:
         raise _conflict("Backups are disabled for this server.")
     async with _exclusive(server.id):
-        used = (
-            db.scalar(
-                select(func.count())
-                .select_from(ServerBackup)
-                .where(ServerBackup.server_id == server.id, ServerBackup.status != "failed")
-            )
-            or 0
-        )
-        if used >= server.backup_limit:
-            raise _conflict("The backup limit for this server is reached.")
+        if _used(db, server.id) >= server.backup_limit:
+            if created_by is not None:
+                raise _conflict("The backup limit for this server is reached.")
+            if _oldest_replaceable(db, server.id) is None:
+                raise _conflict(
+                    "The backup limit for this server is reached and no backup can be replaced."
+                )
         name = name or datetime.now(UTC).strftime("Backup %Y-%m-%d %H:%M")
         backup = ServerBackup(
             id=uuid.uuid4(),
@@ -630,15 +707,7 @@ async def transfer_backup(
     if target.backup_limit <= 0:
         raise _conflict("Backups are disabled for the target server.")
     async with _exclusive(target.id):
-        used = (
-            db.scalar(
-                select(func.count())
-                .select_from(ServerBackup)
-                .where(ServerBackup.server_id == target.id, ServerBackup.status != "failed")
-            )
-            or 0
-        )
-        if used >= target.backup_limit:
+        if _used(db, target.id) >= target.backup_limit:
             raise _conflict("The backup limit of the target server is reached.")
         name = body.name or f"{original.name} (from {source.name})"[:128]
         new_backup = ServerBackup(
@@ -692,17 +761,8 @@ async def delete_backup(
     if backup.remote_state == "uploading":
         raise _conflict("Wait until the upload is finished.")
     name = backup.name
-    if backup.remote_state == "ok" and backup.remote_key:
-        try:
-            await asyncio.to_thread(s3.delete_object, s3.load_config(db), backup.remote_key)
-        except s3.S3Error as exc:
-            raise HTTPException(
-                status.HTTP_502_BAD_GATEWAY, f"The object storage refused the delete: {exc}"
-            ) from None
-    if backup.local:
-        async with _exclusive(server.id):
-            result = await _send(server, "backup.delete", _params(server, backup))
-            _data(result)
+    async with _exclusive(server.id):
+        await _remove_files(db, server, backup)
     db.delete(backup)
     db.commit()
     _audit(db, request, auth, "delete", name)

@@ -39,7 +39,7 @@ export const userGuide: GuideGroup[] = [
         icon: "archive",
         title: "Backups",
         summary:
-          "Under Backups you make a copy of all files of the server and can go back to it later. How many backups a server can have is set by the admin.",
+          "Under Backups you make a copy of all files of the server and can go back to it later. How many backups a server can have is set by the admin. At that limit, a scheduled backup replaces the oldest one that is not locked. Lock the backups you want to keep.",
         steps: [
           "Open the server and go to Backups.",
           "Click New Backup, then Create. Large servers can take a few minutes.",

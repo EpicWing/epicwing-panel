@@ -613,7 +613,7 @@ onBeforeUnmount(() => {
         <div v-else>
           <label for="t-ign" class="mb-1.5 block text-sm text-ink-300">Leave out (optional)</label>
           <textarea id="t-ign" v-model="taskForm.payload" rows="3" maxlength="1024" :class="[inputClass, 'font-mono text-xs']"></textarea>
-          <p class="mt-1.5 text-xs text-ink-400">One file or folder pattern per line. Matching files are not part of the backup.</p>
+          <p class="mt-1.5 text-xs text-ink-400">One file or folder pattern per line. Matching files are not part of the backup. When the backup limit is reached, the new backup replaces the oldest one that is not locked.</p>
         </div>
         <div>
           <label for="t-off" class="mb-1.5 block text-sm text-ink-300">Wait first (seconds)</label>
