@@ -16,7 +16,7 @@ from app.db import get_db
 from app.models import Allocation, Node, Server
 from app.models.server import ServerBackup
 from app.security.server_access import ServerAccess, ServerPermission, server_access
-from app.services import audit, node_transfer
+from app.services import audit, node_limits, node_transfer
 from app.services.web import domain_count, is_web_server, node_settings, web_ready
 
 router = APIRouter(tags=["node-transfer"])
@@ -140,6 +140,8 @@ async def start_transfer(
             )
     if not get_settings().epicwing_public_url.strip():
         raise _conflict("Set EPICWING_PUBLIC_URL in the .env of the panel, the nodes need it.")
+    # The owner may move a server too, so the limits count here like for a new server.
+    node_limits.check_fits(db, node, server.memory_mb, server.disk_mb)
     busy = db.scalar(
         select(func.count())
         .select_from(ServerBackup)

@@ -92,6 +92,11 @@ func (m *containerManager) installStream(ctx context.Context, spec InstallSpec, 
 	cmd.Stdout = so
 	cmd.Stderr = se
 	runErr := cmd.Run()
+	if ctx.Err() != nil {
+		// Timeout or lost connection: this only ended the docker command, the
+		// installer container would go on writing and block the next try.
+		_, _ = m.run(context.WithoutCancel(ctx), "rm", "-f", spec.Name+"-install")
+	}
 	if cw != nil {
 		cw.Flush()
 	}

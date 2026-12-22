@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -95,7 +96,9 @@ type containerManager struct {
 	stopWait    time.Duration
 	// portProbe is only set in tests; nil means probePort.
 	portProbe portProbe
-	// network is the server network once it is known to exist.
+	// network is the server network once it is known to exist. Installs run next to
+	// other commands, so it is only used through netMu.
+	netMu   sync.Mutex
 	network string
 	// ensureNet creates the server network when it is missing; nil means it cannot.
 	ensureNet func(ctx context.Context) (string, error)
@@ -123,10 +126,18 @@ func newContainerManager(policy ContainerPolicy) *containerManager {
 	}
 }
 
+func (m *containerManager) networkName() string {
+	m.netMu.Lock()
+	defer m.netMu.Unlock()
+	return m.network
+}
+
 // serverNet returns the server network and tries to create it when it is missing.
 // Containers are never created or started without it, so nothing ends up in the
 // default bridge where containers can reach each other.
 func (m *containerManager) serverNet(ctx context.Context) (string, error) {
+	m.netMu.Lock()
+	defer m.netMu.Unlock()
 	if m.network != "" {
 		return m.network, nil
 	}
@@ -243,8 +254,8 @@ func (m *containerManager) installArgs(spec InstallSpec) []string {
 		"--workdir", containerHome,
 		"--entrypoint", spec.InstallerEntrypoint,
 	}
-	if m.network != "" {
-		args = append(args, "--network", m.network)
+	if network := m.networkName(); network != "" {
+		args = append(args, "--network", network)
 	}
 	if spec.MemoryMB > 0 {
 		args = append(args, "--memory", strconv.Itoa(spec.MemoryMB)+"m", "--memory-swap", strconv.Itoa(spec.MemoryMB)+"m")
@@ -351,8 +362,8 @@ func (m *containerManager) createArgs(spec ContainerSpec) []string {
 		"--pids-limit", "512",
 		"--log-opt", "max-size=10m", "--log-opt", "max-file=3",
 	}
-	if m.network != "" {
-		args = append(args, "--network", m.network)
+	if network := m.networkName(); network != "" {
+		args = append(args, "--network", network)
 	}
 	if spec.MemoryMB > 0 {
 		args = append(args, "--memory", strconv.Itoa(spec.MemoryMB)+"m", "--memory-swap", strconv.Itoa(spec.MemoryMB)+"m")

@@ -125,6 +125,9 @@ def test_manager_limits(client, user, db_session):
     regular = db_session.scalar(select(User.id).where(User.email == "regular@example.test"))
     promote = client.patch(f"/api/users/{regular}", json={"is_admin": True}, headers=headers)
     assert promote.status_code == 403
+    # A new address plus "forgot password" would take over the account.
+    mail = client.patch(f"/api/users/{regular}", json={"email": "me@b.test"}, headers=headers)
+    assert mail.status_code == 403
     reset = client.post(
         f"/api/users/{regular}/password", json={"new_password": NEW_PASSWORD}, headers=headers
     )

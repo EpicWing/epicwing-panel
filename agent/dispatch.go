@@ -17,6 +17,7 @@ import (
 
 const (
 	maxOpenCommands   = 8
+	maxInstalls       = 2
 	maxResultErrorLen = 1000
 	policyFileName    = "policy.json"
 )
@@ -106,6 +107,7 @@ func loadPolicyFile(file string) ContainerPolicy {
 type commandDispatcher struct {
 	mu         sync.Mutex
 	slots      chan struct{}
+	installs   chan struct{}
 	containers *containerManager
 	console    *consoleManager
 	proxy      *proxyManager
@@ -114,6 +116,7 @@ type commandDispatcher struct {
 func newCommandDispatcher(policy ContainerPolicy) *commandDispatcher {
 	return &commandDispatcher{
 		slots:      make(chan struct{}, maxOpenCommands),
+		installs:   make(chan struct{}, maxInstalls),
 		containers: newContainerManager(policy),
 		proxy:      newProxyManager(policy.Web),
 	}
@@ -223,8 +226,42 @@ func resultFrame(id string, data map[string]any, err error) map[string]any {
 	return frame
 }
 
+// runInstall runs an install script without the command lock and without one of the
+// normal slots. It can take 30 minutes, and until then every other server of this node
+// would wait. More than maxInstalls at once wait for their turn.
+func (d *commandDispatcher) runInstall(ctx context.Context, f panelFrame) map[string]any {
+	select {
+	case d.installs <- struct{}{}:
+		defer func() { <-d.installs }()
+	case <-ctx.Done():
+		return resultFrame(f.ID, nil, ctx.Err())
+	}
+	data, err := d.execute(ctx, f.Action, f.Params)
+	if err != nil {
+		log.Printf("command %s (%s) failed: %v", f.ID, f.Action, err)
+	}
+	return resultFrame(f.ID, data, err)
+}
+
+// pullFirst gets the image of a new container before the command lock is taken: a
+// pull can take minutes. An invalid spec is left to Create, which reports it.
+func (d *commandDispatcher) pullFirst(ctx context.Context, params json.RawMessage) error {
+	var spec ContainerSpec
+	if decodeParams(params, &spec) != nil || d.containers.validate(spec) != nil {
+		return nil
+	}
+	return d.containers.ensureImage(ctx, d.containers.pinned(spec.Image))
+}
+
 func (d *commandDispatcher) run(ctx context.Context, conn *websocket.Conn, f panelFrame) {
 	var frame map[string]any
+	if f.Action == "container.install" {
+		frame = d.runInstall(ctx, f)
+		if err := writeJSON(ctx, conn, ioTimeout, frame); err != nil {
+			log.Printf("sending result for %s: %v", f.ID, err)
+		}
+		return
+	}
 	select {
 	case d.slots <- struct{}{}:
 		defer func() { <-d.slots }()
@@ -237,9 +274,14 @@ func (d *commandDispatcher) run(ctx context.Context, conn *websocket.Conn, f pan
 		} else if lockFree(f.Action) {
 			data, err = d.execute(ctx, f.Action, f.Params)
 		} else {
-			d.mu.Lock()
-			data, err = d.execute(ctx, f.Action, f.Params)
-			d.mu.Unlock()
+			if f.Action == "container.create" {
+				err = d.pullFirst(ctx, f.Params)
+			}
+			if err == nil {
+				d.mu.Lock()
+				data, err = d.execute(ctx, f.Action, f.Params)
+				d.mu.Unlock()
+			}
 		}
 		if err != nil {
 			log.Printf("command %s (%s) failed: %v", f.ID, f.Action, err)

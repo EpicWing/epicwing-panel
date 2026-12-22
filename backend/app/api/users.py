@@ -1,8 +1,9 @@
 """Globale Benutzerverwaltung (Admin-Bereich "Users").
 
 Schutzregeln:
-- Only administrators (is_admin) create, change or disable administrators and
-  reset passwords. Managers with users.manage only look after normal accounts.
+- Only administrators (is_admin) create, change or disable administrators,
+  reset passwords and change email addresses. Managers with users.manage only
+  look after normal accounts.
 - You cannot disable, delete or demote your own account here.
   So there is always at least one active administrator left.
 - Disabling and resetting the password end all sessions of the account.
@@ -200,6 +201,9 @@ def update_user(
         user.is_admin = body.is_admin
         changed.append("is_admin")
     if body.email is not None and body.email != user.email.lower():
+        if not auth.user.is_admin:
+            # A new address plus "forgot password" would be a password reset.
+            raise _forbidden("Only administrators can change email addresses.")
         if _email_taken(db, body.email, user.id):
             raise _conflict("A user with this email already exists.")
         user.email = body.email

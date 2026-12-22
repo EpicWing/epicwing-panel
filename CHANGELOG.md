@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.5.2-beta (2026-12-22)
+
+A security and stability release. Update the panel and every node.
+
+### Security
+
+- The agent is built with Go 1.26.12, which fixes four vulnerabilities in the HTTP code of the standard library
+- Moving a server to another node ignored the memory and storage limits of that node, so the owner of a server could get around them
+- Only administrators can change the email address of another account. With the permission `users.manage` alone, a changed address and "forgot password" were enough to take over a normal account
+
+### Fixed
+
+- While a server was being installed or a new image was downloaded, every other server on the same node had to wait: start, status and console could time out for up to 30 minutes. Installations no longer block other servers, two of them run at the same time per node
+- A server stayed on "Installing" forever when the panel was restarted during the installation or the node did not answer in time. It now shows an error and can be installed again. An installer that was cut off is also ended on the node
+- Clicking install twice could run the install script twice in the same folder
+
+### Update
+
+On the panel, and then on every node:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update panel
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update node
+```
+
+There are no database changes. Running game servers keep running while the agent is updated.
+
 ## 0.5.1-beta (2026-12-15)
 
 A small release: Java servers get more room outside the heap, and nodes are ready for the updated marketplace.

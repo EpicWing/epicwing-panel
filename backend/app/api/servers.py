@@ -566,7 +566,6 @@ async def _transition(
     done: str | None,
     work: Callable[[], Awaitable[None]],
     keep_on_offline: bool = False,
-    timeout_status: str | None = None,
 ) -> None:
     previous, previous_error = server.status, server.last_error
     _set_status(db, server, busy)
@@ -577,9 +576,6 @@ async def _transition(
             # The node was not reachable, the state of the server is unchanged. After the
             # connection is made, the agent reports the real state anyway.
             _set_status(db, server, previous, previous_error)
-        elif timeout_status is not None and exc.status_code == status.HTTP_504_GATEWAY_TIMEOUT:
-            # A running job (e.g. installation) may still be running on the node.
-            _set_status(db, server, timeout_status)
         else:
             _set_status(db, server, "error", str(exc.detail))
         raise
@@ -592,7 +588,16 @@ async def install_server(
     server_id: uuid.UUID, request: Request, auth: ServerReinstall, db: DbSession
 ) -> ServerOut:
     """Creates the data folder and the container. The install script does not run yet."""
+    # Two clicks at once must not run the script twice in the same folder.
+    async with _exclusive(server_id):
+        return await _install(db, request, auth, server_id)
+
+
+async def _install(
+    db: Session, request: Request, auth: ServerAccess, server_id: uuid.UUID
+) -> ServerOut:
     server = _get(db, server_id)
+    db.refresh(server)
     if server.status not in INSTALL_FROM:
         raise _conflict(f"Not possible while the server is {server.status}.")
     out = _outs(db, [server])[0]
@@ -640,7 +645,7 @@ async def install_server(
             )
 
     try:
-        await _transition(db, server, "installing", "offline", work, timeout_status="installing")
+        await _transition(db, server, "installing", "offline", work)
     except AgentFailure as exc:
         _report_failure(
             db, request, auth, server, "server.install_failed", exc, reinstall=reinstall

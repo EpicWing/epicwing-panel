@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Schedule
-from app.services import auto_restart, ddos_store
+from app.services import auto_restart, ddos_store, server_state
 from app.services.schedule_runner import open_session, run_in_background
 from app.services.schedules import build_expression, next_run
 
@@ -99,6 +99,11 @@ def _seed_eggs_if_empty() -> None:
         logging.getLogger(__name__).exception("card background defaults failed")
 
 
+def _reset_installs() -> None:
+    with open_session() as db:
+        server_state.reset_interrupted_installs(db)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     tasks: list[asyncio.Task[None]] = []
@@ -107,6 +112,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         from app.services import node_transfer
 
         await asyncio.to_thread(node_transfer.reset_interrupted)
+        await asyncio.to_thread(_reset_installs)
         tasks.append(asyncio.create_task(scheduler_loop()))
         tasks.append(asyncio.create_task(auto_restart.loop()))
         from app.api.backups import remote_loop
