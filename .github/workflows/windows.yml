@@ -81,6 +81,11 @@ jobs:
           $policy = Get-Content "$env:ProgramData\EpicWing\agent\policy.json" -Raw | ConvertFrom-Json
           if ($policy.runtime -ne 'process') { throw "runtime is $($policy.runtime)" }
           if (@(Get-NetFirewallRule -Group EpicWing).Count -ne 2) { throw 'firewall rules missing' }
+          # Servers run as SYSTEM: normal users must not be able to place files there.
+          foreach ($name in 'agent', 'servers', 'runtimes', 'backups') {
+            $sids = (Get-Acl "$env:ProgramData\EpicWing\$name").GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]).IdentityReference.Value
+            if ($sids | Where-Object { $_ -notin 'S-1-5-18', 'S-1-5-32-544' }) { throw "$name is open for others: $sids" }
+          }
           Start-Sleep 5
           $log = Get-Content "$env:ProgramData\EpicWing\agent\agent.log" -Raw
           $log

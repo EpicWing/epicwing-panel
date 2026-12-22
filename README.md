@@ -31,7 +31,7 @@ multi-tenant hosting with many nodes is not the goal yet. See [Limitations](#lim
 
 - **Isolated by default:** on Linux nodes every server runs in its own Docker container, in a separate network with container-to-container traffic switched off
 - **Image allowlist:** a node only starts images you allowed, and they can be pinned by digest
-- **Limits:** memory, swap and storage per server, and memory and storage limits per node
+- **Limits:** memory and CPU per server, and memory and storage limits per node
 - **Verified installs:** the installer checks a SHA-256 checksum of the agent binary before it installs it
 - **Login everywhere:** every API route needs a login, with two-factor authentication and a password reset that does not skip it
 
@@ -114,6 +114,8 @@ Discord bots (Python, Node.js), Unturned, Minecraft (Vanilla, Paper, Purpur, Fab
 - Tested on Debian 13 and Ubuntu 24.04 (x86_64) with systemd and Docker only. The installer also accepts newer Ubuntu releases, but those are not tested.
 - The panel runs as a single process. Schedules, rate limits and action locks
   are kept in memory, so do not run several workers.
+- The storage limit of a server counts towards the limit of its node, but it does not stop
+  a server from writing more. Keep an eye on the disk usage in the panel.
 - Backups between nodes can only be moved through the object storage, not copied directly.
 - Web hosting is basic: a server can get domains with HTTPS through a small Caddy proxy
   on the node. There is no DNS management and no mail hosting.

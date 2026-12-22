@@ -30,7 +30,7 @@ function Invoke-EpicWingNode {
     # Set by the release, like the checksums in install.sh.
     $Version = '1.0.0'
     $AgentUrl = "https://github.com/EpicWing/epicwing-panel/releases/download/v$Version/epicwing-agent-windows-amd64.exe"
-    $AgentSha256 = '7ca15e34dcfe5a8e716d49f25393865e4df308e689793958fedd04d7cf7b7445'
+    $AgentSha256 = '9fc3e981ff5088e201939590a7557910b928ebadbbc8b0a4ad0d008fc16f111f'
 
     $ServiceName = 'EpicWingAgent'
     $Base = Join-Path $env:ProgramData 'EpicWing'
@@ -117,6 +117,19 @@ function Invoke-EpicWingNode {
         # load, for example when Windows PowerShell is started from PowerShell 7.
         & icacls.exe $Path /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Could not protect $Path (icacls exit code $LASTEXITCODE)." }
+    }
+
+    function Protect-ServerFolders([string]$Data) {
+        Protect-Folder $Data
+        $parent = Split-Path -Parent $Data
+        foreach ($name in 'runtimes', 'backups') {
+            $dir = Join-Path $parent $name
+            # With an own EPICWING_DATA, a folder that is already there may belong to
+            # something else, so its rights stay as they are.
+            if ((Test-Path -LiteralPath $dir) -and $parent -ne $Base) { continue }
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            Protect-Folder $dir
+        }
     }
 
     function Write-Policy {
@@ -229,6 +242,9 @@ function Invoke-EpicWingNode {
     Say 'Preparing the folders'
     foreach ($dir in $Base, $AgentDir, $DataDir) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
     Protect-Folder $AgentDir
+    # Every local user may create files below ProgramData. Game servers run as SYSTEM, so
+    # a file placed in a server or runtime folder would run with full rights.
+    Protect-ServerFolders $DataDir
 
     $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
     if ($svc -and $svc.Status -ne 'Stopped') { Stop-Service -Name $ServiceName -Force }
