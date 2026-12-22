@@ -35,6 +35,9 @@ const (
 	procRuntimeEnv = "EPICWING_RUNTIME"
 )
 
+// A child that keeps the output open must not keep Wait from returning.
+var procWaitDelay = 5 * time.Second
+
 var placeholderRe = regexp.MustCompile(`\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}`)
 
 // procState is kept on disk, so servers survive a restart of the agent or of Windows.
@@ -275,6 +278,7 @@ func (e *procEngine) start(ctx context.Context, name string) error {
 	e.mu.Unlock()
 	cmd.Stdout = logs
 	cmd.Stderr = logs
+	cmd.WaitDelay = procWaitDelay
 	prepareProcess(cmd)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("starting the server: %w", err)
@@ -304,6 +308,9 @@ func (e *procEngine) start(ctx context.Context, name string) error {
 
 	go func() {
 		waitErr := cmd.Wait()
+		if errors.Is(waitErr, exec.ErrWaitDelay) {
+			waitErr = nil // the server itself ended without an error
+		}
 		code := 0
 		if waitErr != nil {
 			code = 1
@@ -887,6 +894,7 @@ func (e *procEngine) install(ctx context.Context, spec InstallSpec, stdout, stde
 	cmd.Dir = dir
 	cmd.Env = e.processEnv(ContainerSpec{Image: spec.Image, Env: spec.Env, MemoryMB: spec.MemoryMB}, rt, dir)
 	cmd.Stdout, cmd.Stderr = stdout, stderr
+	cmd.WaitDelay = procWaitDelay
 	prepareProcess(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
@@ -900,6 +908,9 @@ func (e *procEngine) install(ctx context.Context, spec InstallSpec, stdout, stde
 	defer limits.close()
 	err = cmd.Wait()
 	limits.kill()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		return nil
+	}
 	return err
 }
 

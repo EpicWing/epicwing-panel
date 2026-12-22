@@ -146,6 +146,27 @@ func TestProcEngineStopFallsBackToKill(t *testing.T) {
 	}
 }
 
+// A child in the background still has the console output open after the server ended.
+func TestProcEngineEndsWithALeftoverChild(t *testing.T) {
+	old := procWaitDelay
+	procWaitDelay = 100 * time.Millisecond
+	t.Cleanup(func() { procWaitDelay = old })
+	e, m := useEngine(t)
+	ctx := context.Background()
+	spec := testSpec("child-1")
+	spec.Env["STARTUP"] = "sleep 60 & exit 0"
+	if _, err := m.Create(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.start(ctx, spec.Name); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the server to end", func() bool {
+		state, code, err := m.Status(ctx, spec.Name)
+		return err == nil && state == "exited" && code == 0
+	})
+}
+
 func TestProcEngineRejectsDockerImages(t *testing.T) {
 	_, m := useEngine(t)
 	m.policy.AllowedImages = []string{"ghcr.io/pterodactyl/yolks:java_21"}
