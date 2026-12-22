@@ -22,19 +22,13 @@ The first stable release. Windows machines can be nodes, deleted servers can be 
 - Agent: after the panel moved to another address, the agent could stay on a connection to the old machine and not reconnect. Every attempt now opens a new connection and looks up the name again
 - Starting a server could show "The container was removed" for a moment: the panel removes and recreates the container on every start, and the agent's report of that removal sometimes came after the status had already changed to starting. The panel now ignores the removals it asked for itself
 - Panel installer on a fresh Debian or Ubuntu: the nginx site was written to `conf.d` and also linked into `sites-enabled`, so nginx loaded it twice and warned about a conflicting server name. The installer now picks the place after nginx is installed. On a panel that already shows the warning, `rm /etc/nginx/sites-enabled/epicwing-panel && systemctl reload nginx` removes the second copy
-- While a server was being installed or a new image was downloaded, every other server on the same node had to wait: start, status and console could time out for up to 30 minutes. Installations no longer block other servers, two of them run at the same time per node
-- A server stayed on "Installing" forever when the panel was restarted during the installation or the node did not answer in time. It now shows an error and can be installed again. An installer that was cut off is also ended on the node
-- Clicking install twice could run the install script twice in the same folder
 - Scheduled backups failed when more than two on one node started at the same time. They now wait for their turn, for up to two hours
-- Moving a server to another node ignored the memory and storage limits of that node
 - A very large YAML config file of a server could stop the whole panel for some seconds at every start
 - Windows nodes: a server that left a background program behind stayed on "Running"
 
 ### Security
 
 - Windows nodes: the folders for servers, runtimes and backups were writable for every local user of the machine, and game servers run as SYSTEM. The installer now restricts them to SYSTEM and administrators
-- The agent is built with Go 1.26.12, which fixes four vulnerabilities in the HTTP code of the standard library
-- Only administrators can change the email address of another account. With the permission `users.manage` alone, a changed address and "forgot password" were enough to take over a normal account
 
 - The release page has a `SHA256SUMS` file for the agent binaries. `scripts/agent-checksums.sh` builds the agent like the release and writes the checksums into the installers, the release checks that they match
 - The status "beta" is gone from the README, the limitations describe what 1.0 does and does not do
@@ -49,6 +43,33 @@ bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main
 ```
 
 This version has two database migrations. They only add a column to servers (for deleted servers) and one to nodes (Linux or Windows). Existing nodes count as Linux nodes until their agent reports otherwise.
+
+## 0.5.2-beta (2026-12-22)
+
+A security and stability release. Update the panel and every node.
+
+### Security
+
+- The agent is built with Go 1.26.12, which fixes four vulnerabilities in the HTTP code of the standard library
+- Moving a server to another node ignored the memory and storage limits of that node, so the owner of a server could get around them
+- Only administrators can change the email address of another account. With the permission `users.manage` alone, a changed address and "forgot password" were enough to take over a normal account
+
+### Fixed
+
+- While a server was being installed or a new image was downloaded, every other server on the same node had to wait: start, status and console could time out for up to 30 minutes. Installations no longer block other servers, two of them run at the same time per node
+- A server stayed on "Installing" forever when the panel was restarted during the installation or the node did not answer in time. It now shows an error and can be installed again. An installer that was cut off is also ended on the node
+- Clicking install twice could run the install script twice in the same folder
+
+### Update
+
+On the panel, and then on every node:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update panel
+bash <(curl -fsSL https://raw.githubusercontent.com/EpicWing/epicwing-panel/main/scripts/install.sh) update node
+```
+
+There are no database changes. Running game servers keep running while the agent is updated.
 
 ## 0.5.1-beta (2026-12-15)
 
