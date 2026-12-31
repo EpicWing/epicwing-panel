@@ -29,6 +29,7 @@ The first stable release. Windows machines can be nodes, deleted servers can be 
 
 ### Security
 
+- New nodes run the web proxy with Caddy 2.11.9 instead of 2.10. A node that is already installed keeps its version: put the `PROXY_IMAGE` from `scripts/install-node.sh` into `web.proxy_image` in `/etc/epicwing-agent/policy.json` and run `systemctl restart epicwing-agent`. Game servers keep running
 - Windows nodes: the folders for servers, runtimes and backups were writable for every local user of the machine, and game servers run as SYSTEM. The installer now restricts them to SYSTEM and administrators
 
 - The release page has a `SHA256SUMS` file for the agent binaries. `scripts/agent-checksums.sh` builds the agent like the release and writes the checksums into the installers, the release checks that they match

@@ -11,7 +11,7 @@ package main
 // Run as the agent user (member of the docker group):
 //
 //	EWTEST_DOMAIN=test.example.com EWTEST_BIND_IP=203.0.113.10 \
-//	EWTEST_DIR=/tmp/ewtest-web EWTEST_PROXY_IMAGE=caddy:2.10-alpine@sha256:... \
+//	EWTEST_DIR=/tmp/ewtest-web EWTEST_PROXY_IMAGE=caddy:2.11.9-alpine@sha256:... \
 //	EWTEST_WEB_IMAGE=nginxinc/nginx-unprivileged:1.27-alpine \
 //	./web.test -test.run TestWebHostingIntegration -test.v -test.timeout 20m
 //

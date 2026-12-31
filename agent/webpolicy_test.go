@@ -11,7 +11,10 @@ import (
 	"testing"
 )
 
-const testProxyImage = "caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d"
+const testProxyImage = "caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0"
+
+// The same image with another digest.
+var otherProxyImage = "caddy:2.11.9-alpine@sha256:" + strings.Repeat("1", 64)
 
 func testWebPolicy(dir string) WebPolicy {
 	return WebPolicy{
@@ -92,7 +95,7 @@ func TestWebSectionRejects(t *testing.T) {
 		"subnet too small":  {BindIP: ip, Subnet: "10.213.0.0/29", ProxyImage: testProxyImage},
 		"subnet not masked": {BindIP: ip, Subnet: "10.213.0.1/16", ProxyImage: testProxyImage},
 		"ipv6 subnet":       {BindIP: ip, Subnet: "fd00::/64", ProxyImage: testProxyImage},
-		"image no digest":   {BindIP: ip, ProxyImage: "caddy:2.10-alpine"},
+		"image no digest":   {BindIP: ip, ProxyImage: "caddy:2.11.9-alpine"},
 		"image bad digest":  {BindIP: ip, ProxyImage: "caddy@sha256:abc"},
 		"bad cap":           {BindIP: ip, ProxyImage: testProxyImage, ProxyCaps: &caps},
 		"bad email":         {BindIP: ip, ProxyImage: testProxyImage, ACMEEmail: "x\"@y"},

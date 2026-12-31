@@ -101,7 +101,7 @@ traffic and publish no ports.
   "http_port": 8080,
   "https_port": 8443,
   "subnet": "10.213.0.0/16",
-  "proxy_image": "caddy:2.10-alpine@sha256:<digest>",
+  "proxy_image": "caddy:2.11.9-alpine@sha256:<digest>",
   "proxy_caps": ["NET_BIND_SERVICE"],
   "acme_email": "ops@example.com",
   "acme_ca": "production",

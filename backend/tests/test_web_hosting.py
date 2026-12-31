@@ -492,7 +492,7 @@ def test_status_is_stored_per_domain(client, db_session, server, agent, dns):
             "running": True,
             "current": True,
             "acme_ca": "staging",
-            "image": "caddy:2.10-alpine@sha256:abc",
+            "image": "caddy:2.11.9-alpine@sha256:abc",
             "total": 3,
             "offset": 0,
             "next": 2,
@@ -518,7 +518,7 @@ def test_status_is_stored_per_domain(client, db_session, server, agent, dns):
     assert c.status == "error"
     settings = db_session.get(NodeWebSettings, node_id)
     assert settings.proxy_status == "running"
-    assert settings.proxy_version == "caddy:2.10-alpine@sha256:abc"
+    assert settings.proxy_version == "caddy:2.11.9-alpine@sha256:abc"
     assert [p for a, p in agent.calls if a == "proxy.status"] == [{}, {"offset": 2}]
 
 

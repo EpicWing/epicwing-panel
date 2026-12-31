@@ -61,7 +61,7 @@ func TestProxyCreateArgs(t *testing.T) {
 	if len(hash) != 16 {
 		t.Fatalf("spec hash missing: %q", hash)
 	}
-	p.policy.ProxyImage = strings.Replace(testProxyImage, "4c6e", "5c6e", 1)
+	p.policy.ProxyImage = otherProxyImage
 	if specHash(p.createArgs()) == hash {
 		t.Fatal("a different image must give a different spec hash")
 	}
@@ -140,7 +140,7 @@ func TestProxyRecreatedOnlyWhenPolicyChanges(t *testing.T) {
 	if _, err := p.Apply(context.Background(), testRoutes()); err != nil {
 		t.Fatal(err)
 	}
-	p.policy.ProxyImage = strings.Replace(testProxyImage, "4c6e", "5c6e", 1)
+	p.policy.ProxyImage = otherProxyImage
 	data, err := p.Apply(context.Background(), testRoutes())
 	if err != nil {
 		t.Fatal(err)

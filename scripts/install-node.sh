@@ -27,7 +27,7 @@ UPDATE_POLICY=0
 
 # Web hosting: the node runs one Caddy proxy for the domains of its web servers.
 # The image is pinned by digest, the agent refuses it without one.
-PROXY_IMAGE="caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d"
+PROXY_IMAGE="caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0"
 WEB_SUBNET="10.213.0.0/16"
 WEB_HTTP_PORT=8080
 WEB_HTTPS_PORT=8443
